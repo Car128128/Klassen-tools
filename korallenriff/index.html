@@ -459,7 +459,7 @@ body.preview .hud, body.preview .overlay, body.preview .paused-tag, body.preview
     </div>
     <div class="field">
       <label class="check"><input type="checkbox" id="swimAway" checked> Bei Lärm schwimmen die Fische davon</label>
-      <small>Ist es eine halbe Sekunde zu laut, schwimmen 70 % der Fische mit einer Wasserspur zum nächsten Rand davon (mindestens 5 bleiben). Ab einer Sekunde verschwinden alle und alles beginnt von vorn; neue Fische kommen erst 4 Sekunden nach dem Lärm. Ausgeschaltet verstecken sie sich nur hinter den Steinen. Gemalte Fische verstecken sich immer nur.</small>
+      <small>Schon bei 80 % der Grenze, länger als 0,6 Sekunden, schwimmen 20 % der Fische davon. Ist es eine halbe Sekunde zu laut, schwimmen 70 % der Fische mit einer Wasserspur zum nächsten Rand davon (mindestens 5 bleiben). Ab einer Sekunde verschwinden alle und alles beginnt von vorn; neue Fische kommen erst 4 Sekunden nach dem Lärm. Ausgeschaltet verstecken sie sich nur hinter den Steinen. Gemalte Fische verstecken sich immer nur.</small>
     </div>
     <div class="field">
       <span class="lbl">Runde</span>
@@ -1366,8 +1366,8 @@ const GV = (() => {
   function drawWhaleShark(g, e) {
     const L = e.L, t = e.t, ph = t * TAU / 4.6, x = sweepX(e), y = e.y0 + Math.sin(t * .2) * L * .025;
     const wave = s => L * .018 * s * s * Math.sin(ph - 2.6 * s);
-    const top = s => s < .15 ? .036 + .036 * sm(s / .15) : s < .5 ? .072 + .01 * Math.sin((s - .15) / .35 * Math.PI) : .072 - .06 * sm((s - .5) / .5);
-    const bot = s => s < .12 ? .03 + .02 * sm(s / .12) : s < .48 ? .05 + .022 * sm((s - .12) / .36) : .072 - .062 * sm((s - .48) / .52);
+    const top = s => s < .15 ? .072 * Math.sqrt(Math.max(0, 1 - Math.pow(1 - s / .15, 2))) : s < .5 ? .072 + .01 * Math.sin((s - .15) / .35 * Math.PI) : .072 - .06 * sm((s - .5) / .5);
+    const bot = s => s < .12 ? .05 * Math.sqrt(Math.max(0, 1 - Math.pow(1 - s / .12, 2))) : s < .48 ? .05 + .022 * sm((s - .12) / .36) : .072 - .062 * sm((s - .48) / .52);
     g.save(); g.translate(x, y); g.scale(e.dir, 1); g.rotate(Math.cos(t * .2) * .02);
     const N = 48, P = i => { const s = i / N; return [L * (.5 - s * .9), wave(s)]; }, slope = i => (wave(i / N) - wave(Math.max(0, i - 2) / N)) / (L * .9 * 2 / N);
     // tail fin: big upper lobe, smaller lower lobe; sweeps sideways, so it narrows and widens
@@ -1404,7 +1404,7 @@ const GV = (() => {
     { const [a, b] = P(20); g.fillStyle = '#29414f'; g.beginPath(); g.moveTo(a + L * .04, b - top(20 / N) * L + L * .005); g.quadraticCurveTo(a, b - L * .17, a - L * .065, b - L * .155); g.quadraticCurveTo(a - L * .03, b - L * .1, a - L * .05, b - top(20 / N) * L + L * .005); g.closePath(); g.fill(); }
     // wide mouth right at the front, slowly opening and closing to filter
     const mo = sm(.5 + .5 * Math.sin(t * .45)) * L * .022;
-    g.fillStyle = '#18262e'; g.beginPath(); g.moveTo(L * .5, L * .002); g.quadraticCurveTo(L * .46, -L * .004 + mo * .25, L * .415, L * .004); g.quadraticCurveTo(L * .46, L * .012 + mo, L * .5, L * .01); g.closePath(); g.fill();
+    g.fillStyle = '#18262e'; g.beginPath(); g.moveTo(L * .488, L * .002); g.quadraticCurveTo(L * .455, -L * .004 + mo * .25, L * .415, L * .004); g.quadraticCurveTo(L * .455, L * .012 + mo, L * .488, L * .01); g.closePath(); g.fill();
     g.fillStyle = '#0f171c'; g.beginPath(); g.arc(L * .425, -L * .025, L * .006, 0, TAU); g.fill();
     g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(L * .4265, -L * .0265, L * .0022, 0, TAU); g.fill();
     // two remoras under the belly
@@ -1463,12 +1463,12 @@ const GV = (() => {
         was let go, whizzes tail first, zigzagging and tumbling, out of the picture.
      ===================================================================================================== */
   function drawPuffer(g, e, dt) {
-    const L = e.L, t = e.t, D = e.dir, cx = W / 2, tIn = 6, gulpT = 2.2, t1 = tIn + gulpT + .6, segs = [2.2, 3.6, 3.6, 3.6, 2.2];
+    const L = e.L, t = e.t, D = e.dir, cx = W / 2, tIn = 6, gulpT = 2.2, t1 = tIn + gulpT + .6, segs = [2.6, 4.2, 2.6];
     const tR = t1 + segs.reduce((a, b) => a + b, 0) + .8, amp = Math.max(W * .1, Math.min(W * .28, W * .5 - L * .62));
     const xAt = tt => {
       if (tt < tIn) return lerp(D > 0 ? -L * .9 : W + L * .9, cx, 1 - Math.pow(1 - tt / tIn, 2));
       if (tt < t1) return cx;
-      const P = [cx, cx + D * amp, cx - D * amp, cx + D * amp, cx - D * amp, cx];
+      const P = [cx, cx + D * amp, cx - D * amp, cx]; // only twice: once there, once back, then into the middle
       let u = tt - t1;
       for (let i = 0; i < segs.length; i++) { if (u < segs[i]) return lerp(P[i], P[i + 1], smoother(u / segs[i])); u -= segs[i]; }
       return cx;
@@ -1482,18 +1482,21 @@ const GV = (() => {
     let x, y, rot, psi, sc = 1;
     if (t < tR) {
       x = xAt(t); const vx = (xAt(t + .05) - x) / .05;
-      if (Math.abs(vx) > L * .05) e.face += (Math.sign(vx) - e.face) * Math.min(1, dt * 3);
+      if (t > tR - 1.2) e.face += (-1 - e.face) * Math.min(1, dt * 3); // turns its face to the left: the tail points to the right edge
+      else if (Math.abs(vx) > L * .05) e.face += (Math.sign(vx) - e.face) * Math.min(1, dt * 3);
       y = e.y0 + Math.sin(t * .8) * L * .07 - f * L * .05; rot = Math.sin(t * .8 + .5) * .06 + (t > t1 ? Math.sin(t * 2.6) * .05 : 0);
       psi = lerp(.5, Math.PI - .5, (1 - clamp(e.face, -1, 1)) / 2); // it turns in depth: right, towards us, left
       e.fx = x; e.fy = y; e.psi = psi;
     } else { /* like a balloon that was let go: the air rushes out of the mouth, so it shoots off tail first,
                 faster and faster, in swinging curves, tumbling, shrinking, and pulls a trail of bubbles */
-      if (!e.fly) e.fly = { x: e.fx, y: e.fy, k: 0, ang: Math.atan2(-.5, -Math.sign(e.face || D) * .85), v: 0 };
+      if (!e.fly) e.fly = { x: e.fx, y: e.fy, k: 0, ang: -.3, v: 0 };
       const F = e.fly; F.k += dt;
-      F.ang += (2.4 * Math.sin(F.k * 1.5 + .4) + 1.5 * Math.sin(F.k * 3.9 + 2)) * dt; // the curves
+      // the curves swing round a course that always leads out through the right edge of the picture
+      const aim = Math.atan2(clamp(H * .42 - F.y, -H * .3, H * .3), Math.max(L, W + L - F.x));
+      F.ang = aim + clamp(.9 * Math.sin(F.k * 1.5 + .4) + .5 * Math.sin(F.k * 3.9 + 2), -1.1, 1.1);
       F.v = Math.max(W, H) * (.06 + .22 * F.k); // speeds up all the time
-      F.x += Math.cos(F.ang) * F.v * dt; F.y += Math.sin(F.ang) * F.v * dt - H * .06 * dt;
-      x = F.x; y = F.y; rot = F.ang + Math.PI; psi = e.psi + F.k * 3.2; sc = 1 - .62 * smoother(F.k / 3.6);
+      F.x += Math.cos(F.ang) * F.v * dt; F.y += Math.sin(F.ang) * F.v * dt;
+      x = F.x; y = F.y; rot = F.ang; psi = e.psi + F.k * 3.2; sc = 1 - .62 * smoother(F.k / 3.6);
     }
     const Lt = lightLocal(rot, 1), cam = cam3D(psi, .5 / L, .18), items = [];
     const ra = L * .3 * (1 + .7 * f), rc = L * .19 * (1 + .7 * f) * (1 + .25 * f), rb = rc * .94; // +70 %, and a little rounder
@@ -1548,7 +1551,9 @@ const GV = (() => {
   /* 7. Deep-sea anglerfish: hangs almost still and sculls with its tail, the glowing lure on its rod swings
         behind every move (a spring), and once it snaps its jaws. */
   function drawAngler(g, e, dt) {
-    const L = e.L, t = e.t, x = sweepX(e) + Math.sin(t * .4) * L * .15, y = e.y0 + Math.sin(t * .55) * L * .12;
+    // stays between the top and the bottom of the screen: lure on top, jaw at the bottom
+    const L = e.L, t = e.t, x = sweepX(e) + Math.sin(t * .4) * L * .15, yLo = L * .38 + H * .02, yHi = Math.max(yLo, H * .98 - L * .2);
+    const am = Math.min(L * .12, (yHi - yLo) / 2), y = clamp(e.y0, yLo + am, yHi - am) + Math.sin(t * .55) * am;
     const rot = Math.sin(t * .55 + .8) * .1, dir = e.dir;
     const ts = e.dur * .52, sk = t - ts, snap = sk > 0 && sk < 1.2 ? (sk < .18 ? sk / .18 : 1 - smoother((sk - .18) / 1)) : 0;
     const jaw = .1 + .04 * Math.sin(t * 1.3) + snap * .5;
@@ -1685,8 +1690,9 @@ const GV = (() => {
   /* 10. Lanternfish: a school of eighteen small silver fish that weave in and out of each other.
          Rows of lights along the belly; a wave of flashes runs through the school. */
   function lanternPos(e, f, t) {
-    return [sweepX(e) + e.dir * (f.ox + Math.sin(t * .37 * f.w + f.p) * e.L * .9 + Math.sin(t * .83 + f.p * 2) * e.L * .25),
-            e.y0 + f.oy + Math.sin(t * .29 * f.w + f.p * 1.7) * e.L * .7 + Math.sin(t * 1.1 + f.p) * e.L * .12];
+    // the school swims steadily through the reef along a wave, like the reef fish; every fish follows the same wave line
+    const x = sweepX(e) + e.dir * (f.ox + Math.sin(t * .9 + f.p) * e.L * .06);
+    return [x, e.y0 + f.oy + Math.sin(x / W * Math.PI * 2.6 + f.p * .12) * e.L * .9 + Math.sin(t * 1.1 + f.p) * e.L * .05];
   }
   function drawLanterns(g, e) {
     // only six fish at a time (performance): three waves, each crossing from the other side
@@ -1864,15 +1870,15 @@ const GV = (() => {
 
   const LIST = [
     { k: 'manta', nm: 'Mantarochen', sub: 'gleitet mit langen Flügelschlägen, jede Flosse schwingt wie eine Welle bis zur Spitze, mal schlagend, mal gleitend', make: () => { const L = clamp(Math.min(W, H) * 1.0, 480, 1120); return baseEvent(L, 26, .48, .7, .45); }, draw: drawManta },
-    { k: 'jelly', nm: 'Ohrenquallen', sub: 'sechs Ohrenquallen pumpen sich hoch und sinken langsam, die Fäden und Mundarme schwingen weich nach', make: () => { const L = clamp(Math.min(W, H) * .085, 42, 95), e = baseEvent(L, 36, .32, 9.5); e.group = [{ dx: 0, dy: 0, s: 1, off: 0 }, { dx: -1.9, dy: 1.4, s: .75, off: 1.1 }, { dx: -3.5, dy: -.4, s: .62, off: 1.9 }, { dx: -5.2, dy: 1.0, s: .7, off: 2.6 }, { dx: -6.8, dy: -1.1, s: .85, off: .5 }, { dx: -8.4, dy: .6, s: .6, off: 3.3 }].map(j => ({ ...j, yo: 0, vy: 0, lc: 0 })); return e; }, draw: drawJellies },
+    { k: 'jelly', nm: 'Ohrenquallen', sub: 'vier große Ohrenquallen pumpen sich hoch und sinken langsam, die Fäden und Mundarme schwingen weich nach', make: () => { const L = clamp(Math.min(W, H) * .136, 67, 152), e = baseEvent(L, 36, .32, 7); e.group = [{ dx: 0, dy: 0, s: 1, off: 0 }, { dx: -1.9, dy: 1.4, s: .75, off: 1.1 }, { dx: -3.5, dy: -.4, s: .62, off: 1.9 }, { dx: -5.2, dy: 1.0, s: .7, off: 2.6 }].map(j => ({ ...j, yo: 0, vy: 0, lc: 0 })); return e; }, draw: drawJellies },
     { k: 'seahorse', nm: 'Seepferdchen', sub: 'zwei Seepferdchen, aufrecht, die Rückenflosse flattert, der Schwanz rollt sich, jedes Auge schaut für sich umher', make: () => { const L = clamp(Math.min(W, H) * .51, 238, 510), e = baseEvent(L, 38, .44, 1.4); e.pair = [{ dx: 0, dy: 0, s: 1, off: 0, col: ['#f4b13e', '#d9821f', 'rgba(150, 80, 20, .45)', '#ffd98a'] }, { dx: -.8, dy: .3, s: .8, off: 1.7, col: ['#f0806a', '#cc5242', 'rgba(140, 40, 30, .4)', '#ffc2b0'] }]; return e; }, draw: drawSeahorses },
     { k: 'wshark', nm: 'Walhai', sub: 'riesig und ruhig, die Schwanzflosse schwingt, das breite Maul filtert, zwei Schiffshalter fahren mit', make: () => { const L = clamp(Math.min(W, H) * 1.1, 420, 1100); return baseEvent(L, 38, .45, .6, .2); }, draw: drawWhaleShark },
     { k: 'bottle', nm: 'Flaschenpost', sub: 'Gegenstand: treibt mit der Strömung und schaukelt schwer nach, die Luft im Glas bleibt immer oben, ein Algenband weht mit', make: () => { const L = clamp(Math.min(W, H) * .18, 80, 170), e = baseEvent(L, 30, .4, 1.4); e.bubbles = []; e.lastB = 0; e.rot = .25; e.rv = 0; return e; }, draw: drawBottle },
-    { k: 'puffer', nm: 'Kugelfisch', sub: 'rudert in die Mitte, bläst sich dort um 70 % auf, schwimmt mit dicken Backen zweimal hin und her, lässt dann die Luft ab und saust wie ein losgelassener Luftballon in Kurven davon, wird dabei kleiner und zieht Luftblasen hinter sich her', make: () => { const L = clamp(Math.min(W, H) * .44, 200, 440), e = baseEvent(L, 32, .45, .8); e.bub = []; return e; }, draw: drawPuffer },
-    { k: 'angler', glow: true, nm: 'Anglerfisch', sub: 'Tiefsee-Anglerfisch: der Leuchtköder an der Angel schwingt bei jeder Bewegung nach, einmal schnappt er zu', make: () => { const L = clamp(Math.min(W, H) * .96, 450, 960); return baseEvent(L, 34, .5, .9, .5); }, draw: drawAngler },
+    { k: 'puffer', nm: 'Kugelfisch', sub: 'rudert in die Mitte, bläst sich dort um 70 % auf, schwimmt mit dicken Backen einmal hin und einmal her, lässt dann die Luft ab und saust wie ein losgelassener Luftballon in Kurven zum rechten Rand hinaus, wird dabei kleiner und zieht Luftblasen hinter sich her', make: () => { const L = clamp(Math.min(W, H) * .44, 200, 440), e = baseEvent(L, 28, .45, .8); e.bub = []; return e; }, draw: drawPuffer },
+    { k: 'angler', glow: true, nm: 'Anglerfisch', sub: 'Tiefsee-Anglerfisch: der Leuchtköder an der Angel schwingt bei jeder Bewegung nach, einmal schnappt er zu', make: () => { const L = Math.min(clamp(Math.min(W, H) * .96, 450, 960), H * 1.6); return baseEvent(L, 34, .5, .9, .5); }, draw: drawAngler },
     { k: 'comb', glow: true, nm: 'Rippenqualle', sub: 'glasklar, über ihre acht Wimpernreihen laufen Regenbogen-Wellen, manchmal leuchtet sie innen blau', make: () => { const L = clamp(Math.min(W, H) * .45, 210, 450); return baseEvent(L, 32, .45, 1, .5); }, draw: drawCombJelly },
-    { k: 'squid', glow: true, nm: 'Leuchtkalmare', sub: 'sechs Glühwürmchen-Kalmare schießen mit Rückstoß voran und gleiten, blaue Lichtpunkte funkeln, drei große leuchten an den Armspitzen', make: () => { const L = clamp(Math.min(W, H) * .44, 200, 440), e = baseEvent(L, 28, .34, 6); e.trio = [{ dx: 0, dy: 0, s: 1, off: 0, j: 0, seed: 1 }, { dx: -1.2, dy: .7, s: .8, off: .9, j: .3, seed: 2 }, { dx: -2.1, dy: -.4, s: .7, off: 1.6, j: -.2, seed: 3 }, { dx: -3.1, dy: .45, s: .85, off: .4, j: .1, seed: 4 }, { dx: -4.1, dy: -.55, s: .75, off: 1.2, j: -.1, seed: 5 }, { dx: -5.1, dy: .25, s: .9, off: 2.1, j: .2, seed: 6 }]; return e; }, draw: drawSquids },
-    { k: 'lantern', glow: true, nm: 'Laternenfische', sub: 'drei Schwärme aus je sechs kleinen Fischen, abwechselnd von links und rechts, die sich umeinander schlängeln; Lichterreihen am Bauch, Blitzwellen laufen durch den Schwarm', make: () => { const L = clamp(Math.min(W, H) * .15, 75, 165), e = baseEvent(L, 54, .45, 6); e.wave = 18; e.v = (W + 12 * L) / e.wave; e.school = []; for (let i = 0; i < 18; i++) { const j = i % 6, r = Math.floor(j / 3); e.school.push({ g: Math.floor(i / 6), ox: -(j % 3) * L * 1.6 - r * L * .8, oy: (r - .5) * L * 1.3 + (j % 3) * L * .3, w: .8 + hash(i) * .5, p: hash(i + 9) * TAU, s: .85 + hash(i + 40) * .3 }); } return e; }, draw: drawLanterns },
+    { k: 'squid', glow: true, nm: 'Leuchtkalmare', sub: 'sechs Glühwürmchen-Kalmare schießen mit Rückstoß voran und gleiten, blaue Lichtpunkte funkeln, drei große leuchten an den Armspitzen', make: () => { const L = clamp(Math.min(W, H) * .66, 300, 660), e = baseEvent(L, 28, .34, 6); e.trio = [{ dx: 0, dy: 0, s: 1, off: 0, j: 0, seed: 1 }, { dx: -1.2, dy: .7, s: .8, off: .9, j: .3, seed: 2 }, { dx: -2.1, dy: -.4, s: .7, off: 1.6, j: -.2, seed: 3 }, { dx: -3.1, dy: .45, s: .85, off: .4, j: .1, seed: 4 }, { dx: -4.1, dy: -.55, s: .75, off: 1.2, j: -.1, seed: 5 }, { dx: -5.1, dy: .25, s: .9, off: 2.1, j: .2, seed: 6 }]; return e; }, draw: drawSquids },
+    { k: 'lantern', glow: true, nm: 'Laternenfische', sub: 'drei Schwärme aus je sechs kleinen Fischen, abwechselnd von links und rechts, die in Wellenform durchs Riff schwimmen; Lichterreihen am Bauch, Blitzwellen laufen durch den Schwarm', make: () => { const L = clamp(Math.min(W, H) * .15, 75, 165), e = baseEvent(L, 54, .45, 6); e.wave = 18; e.v = (W + 12 * L) / e.wave; e.school = []; for (let i = 0; i < 18; i++) { const j = i % 6, r = Math.floor(j / 3); e.school.push({ g: Math.floor(i / 6), ox: -(j % 3) * L * 1.6 - r * L * .8, oy: (r - .5) * L * 1.3 + (j % 3) * L * .3, w: .8 + hash(i) * .5, p: hash(i + 9) * TAU, s: .85 + hash(i + 40) * .3 }); } return e; }, draw: drawLanterns },
     { k: 'atolla', glow: true, nm: 'Kronenqualle', sub: 'tiefrot, pulsiert langsam; am Rand läuft ein Ring aus blauem Licht wie ein Rad, ein sehr langer Fangfaden schleppt nach', make: () => { const L = clamp(Math.min(W, H) * .26, 120, 280), e = baseEvent(L, 34, .38, 2); e.y0 = Math.min(H * .3 + L * .9, sandY - L * .2); /* it pulses upwards, so it starts lower */ e.yo = 0; e.vy = 0; e.lc = 0; return e; }, draw: drawAtolla }
   ];
   const BY = {}; LIST.forEach(v => { BY['g_' + v.k] = v; });
@@ -1880,7 +1886,7 @@ const GV = (() => {
     LIST, has: kind => !!BY[kind], glow: kind => !!(BY[kind] && BY[kind].glow), name: kind => BY[kind] && BY[kind].nm,
     make: kind => { const e = BY[kind].make(); e.kind = kind; e.ph = 0; return e; },
     draw: (g, e) => { const dt = clamp(e.t - (e._lt === undefined ? e.t : e._lt), 0, .1); e._lt = e.t; BY[e.kind].draw(g, e, dt); },
-    fishStep, dur: kind => kind === 'g_jaw' ? clamp(S.sharkSeconds, 8, 120) * 6 + 4.4 : ({ manta: 26, jelly: 36, seahorse: 38, wshark: 38, bottle: 30, puffer: 32, angler: 34, comb: 32, squid: 28, lantern: 54, atolla: 34 })[kind.slice(2)] || 30
+    fishStep, dur: kind => kind === 'g_jaw' ? clamp(S.sharkSeconds, 8, 120) * 6 + 4.4 : ({ manta: 26, jelly: 36, seahorse: 38, wshark: 38, bottle: 30, puffer: 28, angler: 34, comb: 32, squid: 28, lantern: 54, atolla: 34 })[kind.slice(2)] || 30
   };
 })();
 
@@ -2476,60 +2482,64 @@ function drawSubNear(g, e) {
   const L = e.L, R = e.R, D = e.D, Hh = H * .86, x0 = sweepX(e, e.t), y0 = e.y0 + Math.sin(e.t * .35) * 5 * U;
   if (x0 + L * .6 < 0 || x0 - L * .6 > W) return;
   g.save(); g.translate(x0, y0); g.scale(e.dir, 1);
-  const top = -Hh * .5, bot = Hh * .5, bow = L * .5, st0 = -L * .5;
-  // propeller at the stern
-  g.save(); g.translate(st0 - D * .05, 0);
-  g.fillStyle = '#3a3324'; g.fillRect(0, -R * .12, D * .3, R * .24);
-  for (let i = 0; i < 4; i++) { const a = e.t * 6 + i * Math.PI / 2, c = Math.cos(a); g.fillStyle = c > 0 ? '#c9a84e' : '#957a36'; g.beginPath(); g.ellipse(-D * .02, Math.sin(a) * R * 1.1, D * .05, R * Math.abs(c) * 1 + 2, 0, 0, 7); g.fill(); }
-  g.fillStyle = '#5a4a2a'; g.beginPath(); g.ellipse(-D * .03, 0, D * .06, R * .3, 0, 0, 7); g.fill();
+  const bow = L * .5, st0 = -L * .5;
+  // from outside it looks exactly like the other submarine: same propeller, rudder, hull, plates, tower and headlight
+  g.save(); g.translate(st0, 0);
+  g.fillStyle = '#3a3324'; g.fillRect(-L * .012, -Hh * .035, L * .045, Hh * .07);
+  g.beginPath(); g.moveTo(-L * .003, -Hh * .08); g.lineTo(L * .006, -Hh * .045); g.lineTo(L * .006, Hh * .045); g.lineTo(-L * .003, Hh * .08); g.closePath(); g.fill();
+  g.fillStyle = '#4a4130'; g.beginPath(); g.ellipse(-L * .014, 0, L * .007, Hh * .08, 0, 0, 7); g.fill();
+  for (let i = 0; i < 4; i++) { const a = e.t * 9 + i * Math.PI / 2, c = Math.cos(a); g.fillStyle = c > 0 ? '#b89a4a' : '#8c7535'; g.beginPath(); g.ellipse(-L * .015, Math.sin(a) * Hh * .22, L * .006, Hh * .2 * Math.abs(c) + 1, 0, 0, 7); g.fill(); }
   g.restore();
-  // hull
-  const hull = () => { g.beginPath(); g.moveTo(st0 + D * .9, top); g.lineTo(bow - D * 1.1, top);
-    g.bezierCurveTo(bow - D * .15, top, bow, top * .45, bow, 0); g.bezierCurveTo(bow, bot * .45, bow - D * .15, bot, bow - D * 1.1, bot);
-    g.lineTo(st0 + D * .9, bot); g.bezierCurveTo(st0 + D * .3, bot * .85, st0, R * .5, st0, 0); g.bezierCurveTo(st0, -R * .5, st0 + D * .3, top * .85, st0 + D * .9, top); g.closePath(); };
+  g.fillStyle = '#2c3438';
+  g.beginPath(); g.moveTo(-L * .42, 0); g.lineTo(-L * .49, -Hh * .5); g.lineTo(-L * .47, 0); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(-L * .42, 0); g.lineTo(-L * .49, Hh * .5); g.lineTo(-L * .47, 0); g.closePath(); g.fill();
+  const hull = () => { g.beginPath(); g.moveTo(L * .5, 0);
+    g.bezierCurveTo(L * .5, -Hh * .5, L * .42, -Hh * .5, L * .3, -Hh * .5); g.lineTo(-L * .25, -Hh * .5);
+    g.bezierCurveTo(-L * .38, -Hh * .45, -L * .45, -Hh * .15, -L * .48, -Hh * .04); g.lineTo(-L * .48, Hh * .04);
+    g.bezierCurveTo(-L * .45, Hh * .15, -L * .38, Hh * .45, -L * .25, Hh * .5); g.lineTo(L * .3, Hh * .5);
+    g.bezierCurveTo(L * .42, Hh * .5, L * .5, Hh * .5, L * .5, 0); g.closePath(); };
   hull();
-  const hg = g.createLinearGradient(0, top, 0, bot);
-  hg.addColorStop(0, '#2a3539'); hg.addColorStop(.18, '#5d6f75'); hg.addColorStop(.32, '#8fa1a6'); hg.addColorStop(.5, '#61737a'); hg.addColorStop(.85, '#33403f'); hg.addColorStop(1, '#1a2224');
+  const hg = g.createLinearGradient(0, -Hh * .5, 0, Hh * .5);
+  hg.addColorStop(0, '#5a6a70'); hg.addColorStop(.3, '#8a9a9f'); hg.addColorStop(.55, '#46545a'); hg.addColorStop(1, '#1d2529');
   g.fillStyle = hg; g.fill();
   g.save(); hull(); g.clip();
-  // plates, seams, rivets and a few rust streaks
-  g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 2 * U;
-  for (let x = st0 + D * .5; x < bow; x += D * .5) { g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke(); }
-  for (const y of [-R * 1.75, R * 1.75]) { g.beginPath(); g.moveTo(st0, y); g.lineTo(bow, y); g.stroke(); }
-  g.fillStyle = 'rgba(225, 235, 238, .4)';
-  for (const y of [-R * 1.65, R * 1.85]) for (let x = st0 + D * .2; x < bow; x += D * .1) { g.beginPath(); g.arc(x, y, 2.6 * U, 0, 7); g.fill(); }
-  const rr = rng(11);
-  for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(150, 85, 30, ' + (.12 + rr() * .18) + ')'; const x = st0 + rr() * L; g.fillRect(x, R * (1.25 + rr() * .3), 3 * U, R * (.3 + rr() * .7)); }
-  // a waterline stripe and a name
-  g.fillStyle = 'rgba(170, 40, 30, .65)'; g.fillRect(st0, R * 2.05, L, R * .25);
+  g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = Math.max(1, L * .0006);
+  for (let i = 1; i < 14; i++) { const px = -L * .45 + i * L * .068; g.beginPath(); g.moveTo(px, -Hh); g.lineTo(px, Hh); g.stroke(); }
+  g.beginPath(); g.moveTo(-L * .5, Hh * .12); g.lineTo(L * .5, Hh * .12); g.stroke();
+  g.fillStyle = 'rgba(220,230,235,.35)';
+  for (let i = 0; i < 60; i++) { const px = -L * .45 + i * L * .015; g.beginPath(); g.arc(px, -Hh * .3, Math.max(.8, L * .0012), 0, 7); g.fill(); }
+  const rr = rng(5);
+  for (let i = 0; i < 16; i++) { g.fillStyle = 'rgba(140, 80, 30, ' + (.12 + rr() * .15) + ')'; g.fillRect((rr() - .5) * L * .9, -Hh * .2 + rr() * Hh * .2, L * .003, Hh * (.15 + rr() * .3)); }
   g.restore();
-  // portholes with a little cabin behind each one
+  g.fillStyle = '#2c3438'; g.beginPath(); g.moveTo(L * .38, -Hh * .2); g.lineTo(L * .43, -Hh * .2); g.lineTo(L * .36, -Hh * .05); g.closePath(); g.fill(); // bow plane
+  // portholes: dark rims like the other boat, warm cabins behind the glass
   for (let i = 0; i < e.N; i++) {
     const wx = bow - D * 1.2 - i * D, sx = x0 + e.dir * wx; if (sx < -R * 1.5 || sx > W + R * 1.5) continue;
-    // brass ring with bolts
-    const rg = g.createRadialGradient(wx - R * .4, -R * .4, R * .2, wx, 0, R * 1.3);
-    rg.addColorStop(0, '#f3d58a'); rg.addColorStop(.6, '#c9973a'); rg.addColorStop(1, '#7a5418');
-    g.fillStyle = rg; g.beginPath(); g.arc(wx, 0, R * 1.28, 0, 7); g.fill();
-    g.fillStyle = '#5a3e12'; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; g.beginPath(); g.arc(wx + Math.cos(a) * R * 1.15, Math.sin(a) * R * 1.15, R * .055, 0, 7); g.fill(); }
-    g.fillStyle = '#1b1b1b'; g.beginPath(); g.arc(wx, 0, R * 1.04, 0, 7); g.fill();
+    g.fillStyle = '#20282c'; g.beginPath(); g.arc(wx, 0, R * 1.35, 0, 7); g.fill();
     g.save(); g.beginPath(); g.arc(wx, 0, R, 0, 7); g.clip();
     g.translate(wx, 0); g.scale(e.dir, 1); // the cabins are not mirrored
     drawCabin(g, i, R, e.t);
-    // glass: a bluish sheen and a reflection
     const gl = g.createLinearGradient(-R, -R, R, R); gl.addColorStop(0, 'rgba(180, 220, 255, .28)'); gl.addColorStop(.5, 'rgba(180, 220, 255, 0)'); gl.addColorStop(1, 'rgba(20, 40, 60, .25)');
     g.fillStyle = gl; g.fillRect(-R, -R, R * 2, R * 2);
     g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = R * .07; g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, R * .8, 3.6, 4.3); g.stroke();
     g.restore();
   }
-  // bow light: a lamp right at the nose, shining forward
-  const lx = bow + D * .02, lr = R * .32, bl = L * .8;
+  // conning tower (its top reaches out of the picture)
+  g.fillStyle = '#3d4a50';
+  g.beginPath(); g.moveTo(L * .02, -Hh * .48); g.lineTo(L * .05, -Hh * 1.25); g.lineTo(L * .2, -Hh * 1.25); g.quadraticCurveTo(L * .23, -Hh * .8, L * .24, -Hh * .48); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(L * .06, -Hh * 1.2, L * .13, Hh * .12);
+  // searchlight and headlight on the bow
   g.save(); g.globalCompositeOperation = 'lighter';
-  const cone = g.createLinearGradient(lx, 0, lx + bl, 0); cone.addColorStop(0, 'rgba(255, 248, 215, .4)'); cone.addColorStop(1, 'rgba(255, 245, 200, 0)');
-  g.fillStyle = cone; g.beginPath(); g.moveTo(lx, -lr * .8); g.lineTo(lx + bl, -lr * 8); g.lineTo(lx + bl, lr * 8); g.lineTo(lx, lr * .8); g.closePath(); g.fill();
-  const lg2 = g.createRadialGradient(lx, 0, 0, lx, 0, lr * 4); lg2.addColorStop(0, 'rgba(255, 250, 225, .6)'); lg2.addColorStop(1, 'rgba(255, 245, 200, 0)');
-  g.fillStyle = lg2; g.beginPath(); g.arc(lx, 0, lr * 4, 0, 7); g.fill(); g.restore();
-  g.fillStyle = '#1e2629'; g.beginPath(); g.ellipse(lx - lr * .2, 0, lr * .75, lr * 1.25, 0, 0, 7); g.fill();
-  g.fillStyle = '#fff6cf'; g.beginPath(); g.ellipse(lx, 0, lr * .5, lr, 0, 0, 7); g.fill();
+  const lx = L * .478, ly = -Hh * .02, lr = Hh * .1, bm = g.createLinearGradient(L * .5, 0, L * .9, 0);
+  bm.addColorStop(0, 'rgba(255, 245, 200, .4)'); bm.addColorStop(1, 'rgba(255, 245, 200, 0)');
+  g.fillStyle = bm; g.beginPath(); g.moveTo(L * .48, -Hh * .1); g.lineTo(L * .98, -Hh * 1.1); g.lineTo(L * .98, Hh * .8); g.lineTo(L * .48, Hh * .06); g.closePath(); g.fill();
+  const lg2 = g.createRadialGradient(lx, ly, 0, lx, ly, lr * 3.2); lg2.addColorStop(0, 'rgba(255, 250, 225, .75)'); lg2.addColorStop(1, 'rgba(255, 245, 200, 0)');
+  g.fillStyle = lg2; g.beginPath(); g.arc(lx, ly, lr * 3.2, 0, 7); g.fill();
+  g.restore();
+  g.fillStyle = '#1e2629'; g.beginPath(); g.ellipse(lx, ly, lr * .75, lr * 1.25, 0, 0, 7); g.fill();
+  const lens = g.createRadialGradient(lx + lr * .15, ly - lr * .2, 0, lx, ly, lr);
+  lens.addColorStop(0, '#ffffff'); lens.addColorStop(.5, '#fff6cf'); lens.addColorStop(1, '#f0d27a');
+  g.fillStyle = lens; g.beginPath(); g.ellipse(lx + lr * .12, ly, lr * .5, lr * .95, 0, 0, 7); g.fill();
   g.restore();
 }
 /* tiny people and things behind the portholes; drawn around (0,0) inside a circle of radius R */
@@ -3051,7 +3061,8 @@ function drawKrakenEye(g, u, x, y, r, blink, look, squint = 0) {
     g.fillStyle = rim; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
   g.fillStyle = '#0b0b0b';
-  g.beginPath(); g.arc(x, y, r * .34, 0, 7); g.fill(); // round pupil
+  { const pk = sm((look - .7) / .3); // very close to the screen: the pupil gets smaller and turns into a long slit
+    g.beginPath(); g.ellipse(x, y, r * .34 * (1 + .45 * pk), r * .34 * (1 - .72 * pk), 0, 0, 7); g.fill(); }
   g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(x - r * .35, y - r * .45, r * .12, r * .07, -.5, 0, 7); g.fill();
   g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.ellipse(x + r * .4, y + r * .4, r * .05, r * .03, -.5, 0, 7); g.fill();
   if (squint > .01) { // close to the screen it narrows its eyes: upper and lower lid close in
@@ -3373,7 +3384,7 @@ function logic(dt) {
   for (const b of bubbles) { b.y -= b.vy * dt; b.ph += dt * 2; b.x += Math.sin(b.ph) * 12 * dt; if (b.vx) { b.x += b.vx * dt; b.vx *= 1 - Math.min(1, dt * 1.3); } }
   bubbles = bubbles.filter(b => b.y > -20);
   // snails creep slowly over the sand and turn around at the edges
-  for (const sn of snails) { sn.x += sn.dir * sn.v * dt; if (sn.x < 10 * U || sn.x > W - 10 * U) sn.dir *= -1; }
+  for (const sn of snails) { const m = sn.s * 1.4; if (sn.x < m) sn.dir = 1; else if (sn.x > W - m) sn.dir = -1; sn.x += sn.dir * sn.v * dt; } // turn towards the inside, so none gets stuck at the edge
   // the counting anemone: every few seconds a column of bubbles, one per HaiZeit still to go until the next new visitor
   if (clockAn && st.mode !== 'idle' && !st.paused) {
     st.clockT = (st.clockT || 0) - dt; st.clockPuff = Math.max(0, (st.clockPuff || 0) - dt * 2);
@@ -3545,7 +3556,7 @@ const VIS_META = {
   ink:  { nm: 'Tinte', sub: 'grüner Kraken spritzt an die Scheibe', col: '#2b2b3a' },
   dv:   { nm: 'Taucher', sub: 'putzt die Scheibe', col: '#b87333' },
   manta:    { nm: 'Mantarochen', sub: 'gleitet mit langen Flügelschlägen', col: '#3c5167' },
-  jelly:    { nm: 'Ohrenquallen', sub: 'sechs Quallen pumpen und treiben', col: '#b9a3e0' },
+  jelly:    { nm: 'Ohrenquallen', sub: 'vier große Quallen pumpen und treiben', col: '#b9a3e0' },
   seahorse: { nm: 'Seepferdchen', sub: 'zwei Seepferdchen, aufrecht', col: '#f4b13e' },
   wshark:   { nm: 'Walhai', sub: 'riesig und ruhig, mit Schiffshaltern', col: '#3d5d71' },
   bottle:   { nm: 'Flaschenpost', sub: 'treibt schaukelnd vorbei', col: '#5aa987' },
@@ -3654,7 +3665,14 @@ function fleeOnNoise(dt) {
   if (st.veil && st.veil.fading) { st.veil.a -= dt * .8; if (st.veil.a <= 0) st.veil = null; }
   if (st.calmWait > 0) { st.calmWait = st.level >= S.threshold ? 4 : st.calmWait - dt; if (st.calmWait < 0) st.calmWait = 0; }
   if (!S.swimAway || st.mode === 'idle' || st.paused) return;
-  const stage = st.overT >= 1 ? 2 : st.overT >= .5 ? 1 : 0;
+  // already at 80 % of the limit for longer than 0.6 s: 20 % of the fish swim away (once, until it is quieter again)
+  if (st.level >= S.threshold * .8) st.nearT = (st.nearT || 0) + dt; else { st.nearT = 0; st.nearFled = false; }
+  if (st.nearT > .6 && !st.nearFled) {
+    st.nearFled = true;
+    const fe = fish.filter(f => !f.leaving && !f.ambient && !f.drawn && !f.dropping && !f.jaw);
+    fe.sort(() => Math.random() - .5).slice(0, Math.round(fe.length * .2)).forEach(flee);
+  }
+  const stage =st.overT >= 1 ? 2 : st.overT >= .5 ? 1 : 0;
   if (stage <= (st.fleeStage || 0)) return;
   const fs = fish.filter(f => !f.leaving && !f.ambient && !f.drawn && !f.dropping && !f.jaw);
   const n = stage === 2 ? fs.length : Math.max(0, Math.min(Math.round(fs.length * .7), fs.length - 5));
