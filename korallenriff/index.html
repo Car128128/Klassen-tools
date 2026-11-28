@@ -1690,9 +1690,8 @@ const GV = (() => {
   /* 10. Lanternfish: a school of eighteen small silver fish that weave in and out of each other.
          Rows of lights along the belly; a wave of flashes runs through the school. */
   function lanternPos(e, f, t) {
-    // the school swims steadily through the reef along a wave, like the reef fish; every fish follows the same wave line
-    const x = sweepX(e) + e.dir * (f.ox + Math.sin(t * .9 + f.p) * e.L * .06);
-    return [x, e.y0 + f.oy + Math.sin(x / W * Math.PI * 2.6 + f.p * .12) * e.L * .9 + Math.sin(t * 1.1 + f.p) * e.L * .05];
+    // the school swims level and straight ahead through the reef
+    return [sweepX(e) + e.dir * f.ox, e.y0 + f.oy];
   }
   function drawLanterns(g, e) {
     // only six fish at a time (performance): three waves, each crossing from the other side
@@ -1878,7 +1877,7 @@ const GV = (() => {
     { k: 'angler', glow: true, nm: 'Anglerfisch', sub: 'Tiefsee-Anglerfisch: der Leuchtköder an der Angel schwingt bei jeder Bewegung nach, einmal schnappt er zu', make: () => { const L = Math.min(clamp(Math.min(W, H) * .96, 450, 960), H * 1.6); return baseEvent(L, 34, .5, .9, .5); }, draw: drawAngler },
     { k: 'comb', glow: true, nm: 'Rippenqualle', sub: 'glasklar, über ihre acht Wimpernreihen laufen Regenbogen-Wellen, manchmal leuchtet sie innen blau', make: () => { const L = clamp(Math.min(W, H) * .45, 210, 450); return baseEvent(L, 32, .45, 1, .5); }, draw: drawCombJelly },
     { k: 'squid', glow: true, nm: 'Leuchtkalmare', sub: 'sechs Glühwürmchen-Kalmare schießen mit Rückstoß voran und gleiten, blaue Lichtpunkte funkeln, drei große leuchten an den Armspitzen', make: () => { const L = clamp(Math.min(W, H) * .66, 300, 660), e = baseEvent(L, 28, .34, 6); e.trio = [{ dx: 0, dy: 0, s: 1, off: 0, j: 0, seed: 1 }, { dx: -1.2, dy: .7, s: .8, off: .9, j: .3, seed: 2 }, { dx: -2.1, dy: -.4, s: .7, off: 1.6, j: -.2, seed: 3 }, { dx: -3.1, dy: .45, s: .85, off: .4, j: .1, seed: 4 }, { dx: -4.1, dy: -.55, s: .75, off: 1.2, j: -.1, seed: 5 }, { dx: -5.1, dy: .25, s: .9, off: 2.1, j: .2, seed: 6 }]; return e; }, draw: drawSquids },
-    { k: 'lantern', glow: true, nm: 'Laternenfische', sub: 'drei Schwärme aus je sechs kleinen Fischen, abwechselnd von links und rechts, die in Wellenform durchs Riff schwimmen; Lichterreihen am Bauch, Blitzwellen laufen durch den Schwarm', make: () => { const L = clamp(Math.min(W, H) * .15, 75, 165), e = baseEvent(L, 54, .45, 6); e.wave = 18; e.v = (W + 12 * L) / e.wave; e.school = []; for (let i = 0; i < 18; i++) { const j = i % 6, r = Math.floor(j / 3); e.school.push({ g: Math.floor(i / 6), ox: -(j % 3) * L * 1.6 - r * L * .8, oy: (r - .5) * L * 1.3 + (j % 3) * L * .3, w: .8 + hash(i) * .5, p: hash(i + 9) * TAU, s: .85 + hash(i + 40) * .3 }); } return e; }, draw: drawLanterns },
+    { k: 'lantern', glow: true, nm: 'Laternenfische', sub: 'drei Schwärme aus je sechs kleinen Fischen, abwechselnd von links und rechts, die waagerecht und geradeaus durchs Riff schwimmen; Lichterreihen am Bauch, Blitzwellen laufen durch den Schwarm', make: () => { const L = clamp(Math.min(W, H) * .15, 75, 165), e = baseEvent(L, 54, .45, 6); e.wave = 18; e.v = (W + 12 * L) / e.wave; e.school = []; for (let i = 0; i < 18; i++) { const j = i % 6, r = Math.floor(j / 3); e.school.push({ g: Math.floor(i / 6), ox: -(j % 3) * L * 1.6 - r * L * .8, oy: (r - .5) * L * 1.3 + (j % 3) * L * .3, w: .8 + hash(i) * .5, p: hash(i + 9) * TAU, s: .85 + hash(i + 40) * .3 }); } return e; }, draw: drawLanterns },
     { k: 'atolla', glow: true, nm: 'Kronenqualle', sub: 'tiefrot, pulsiert langsam; am Rand läuft ein Ring aus blauem Licht wie ein Rad, ein sehr langer Fangfaden schleppt nach', make: () => { const L = clamp(Math.min(W, H) * .26, 120, 280), e = baseEvent(L, 34, .38, 2); e.y0 = Math.min(H * .3 + L * .9, sandY - L * .2); /* it pulses upwards, so it starts lower */ e.yo = 0; e.vy = 0; e.lc = 0; return e; }, draw: drawAtolla }
   ];
   const BY = {}; LIST.forEach(v => { BY['g_' + v.k] = v; });
@@ -3061,8 +3060,8 @@ function drawKrakenEye(g, u, x, y, r, blink, look, squint = 0) {
     g.fillStyle = rim; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
   g.fillStyle = '#0b0b0b';
-  { const pk = sm((look - .7) / .3); // very close to the screen: the pupil gets smaller and turns into a long slit
-    g.beginPath(); g.ellipse(x, y, r * .34 * (1 + .45 * pk), r * .34 * (1 - .72 * pk), 0, 0, 7); g.fill(); }
+  { const pk = sm((look - .7) / .3); // very close to the screen: the pupil gets smaller, but always stays round
+    g.beginPath(); g.arc(x, y, r * .34 * (1 - .45 * pk), 0, 7); g.fill(); }
   g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(x - r * .35, y - r * .45, r * .12, r * .07, -.5, 0, 7); g.fill();
   g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.ellipse(x + r * .4, y + r * .4, r * .05, r * .03, -.5, 0, 7); g.fill();
   if (squint > .01) { // close to the screen it narrows its eyes: upper and lower lid close in
