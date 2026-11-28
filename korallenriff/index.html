@@ -1687,48 +1687,6 @@ const GV = (() => {
     g.restore();
   }
   
-  /* 10. Lanternfish: a school of eighteen small silver fish that weave in and out of each other.
-         Rows of lights along the belly; a wave of flashes runs through the school. */
-  function lanternPos(e, f, t) {
-    // the school swims level and straight ahead through the reef
-    return [sweepX(e) + e.dir * f.ox, e.y0 + f.oy];
-  }
-  function drawLanterns(g, e) {
-    // only six fish at a time (performance): three waves, each crossing from the other side
-    const t = e.t, L = e.L, wi = Math.min(2, Math.floor(t / e.wave));
-    const w = { L, margin: e.margin, v: e.v, y0: e.y0, t: t - wi * e.wave, dir: wi % 2 ? -e.dir : e.dir };
-    for (const f of e.school) {
-      if (f.g !== wi) continue;
-      const [x, y] = lanternPos(w, f, t), [x2, y2] = lanternPos(w, f, t + .05), sp = Math.hypot(x2 - x, y2 - y) / .05;
-      const head = Math.atan2(y2 - y, (x2 - x) * w.dir), beat = t * (5 + sp / L * 2) + f.p;
-      const fl = .5 + .5 * Math.pow(Math.max(0, Math.sin(t * 1.3 - f.ox / L * .7)), 3);
-      g.save(); g.translate(x, y); g.scale(w.dir, 1); g.rotate(clamp(head, -.6, .6));
-      drawLanternFish(g, L * f.s, beat, fl);
-      g.restore();
-    }
-  }
-  function drawLanternFish(g, L, ph, fl) {
-    const yb = s => Math.sin(ph - s * 3) * L * .05 * s * s;
-    // tail fin
-    g.save(); g.translate(-L * .45, yb(1)); g.rotate(Math.cos(ph - 3) * .35);
-    g.fillStyle = 'rgba(120, 140, 165, .85)'; g.beginPath(); g.moveTo(L * .03, 0); g.lineTo(-L * .13, -L * .1); g.quadraticCurveTo(-L * .09, 0, -L * .13, L * .1); g.closePath(); g.fill(); g.restore();
-    // body
-    const P = [[.5, .02], [.45, -.06], [.3, -.11], [.05, -.11], [-.25, -.07], [-.45, -.03]], B = [[-.45, .03], [-.25, .07], [.05, .1], [.3, .1], [.45, .07]];
-    const pathB = () => { g.beginPath(); P.forEach(([u, v], i) => { const s = (.5 - u); g[i ? 'lineTo' : 'moveTo'](u * L, v * L + yb(s)); }); B.forEach(([u, v]) => g.lineTo(u * L, v * L + yb(.5 - u))); g.closePath(); };
-    pathB(); const bg = g.createLinearGradient(0, -L * .11, 0, L * .1); bg.addColorStop(0, '#1c2a40'); bg.addColorStop(.5, '#46597a'); bg.addColorStop(1, '#7d8ea6'); g.fillStyle = bg; g.fill();
-    g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.ellipse(L * .05, -L * .02 + yb(.45), L * .3, L * .012, 0, 0, TAU); g.fill();
-    // big eye
-    g.fillStyle = '#c9d6e2'; g.beginPath(); g.arc(L * .36, -L * .02, L * .06, 0, TAU); g.fill();
-    g.fillStyle = '#0a1018'; g.beginPath(); g.arc(L * .365, -L * .02, L * .045, 0, TAU); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(L * .38, -L * .035, L * .012, 0, TAU); g.fill();
-    // rows of lights along the belly and the flank, a bright one at the tail
-    g.save(); g.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 9; i++) { const u = .3 - i * .085; lightSpot(g, u * L, L * .075 + yb(.5 - u) - (i > 6 ? L * .02 : 0), L * .035, '70, 175, 255', fl); }
-    for (let i = 0; i < 5; i++) { const u = .15 - i * .1; lightSpot(g, u * L, L * .02 + yb(.5 - u), L * .026, '70, 175, 255', fl * .7); }
-    lightSpot(g, -L * .42, -L * .02 + yb(.92), L * .05, '170, 230, 255', fl);
-    g.restore();
-  }
-  
   /* 11. Atolla, the crown jelly: deep red, it pulses slowly. Around its rim runs a ring of blue light,
          like a little wheel turning. One very long tentacle trails behind. */
   function drawAtolla(g, e, dt) {
@@ -1877,7 +1835,6 @@ const GV = (() => {
     { k: 'angler', glow: true, nm: 'Anglerfisch', sub: 'Tiefsee-Anglerfisch: der Leuchtköder an der Angel schwingt bei jeder Bewegung nach, einmal schnappt er zu', make: () => { const L = Math.min(clamp(Math.min(W, H) * .96, 450, 960), H * 1.6); return baseEvent(L, 34, .5, .9, .5); }, draw: drawAngler },
     { k: 'comb', glow: true, nm: 'Rippenqualle', sub: 'glasklar, über ihre acht Wimpernreihen laufen Regenbogen-Wellen, manchmal leuchtet sie innen blau', make: () => { const L = clamp(Math.min(W, H) * .45, 210, 450); return baseEvent(L, 32, .45, 1, .5); }, draw: drawCombJelly },
     { k: 'squid', glow: true, nm: 'Leuchtkalmare', sub: 'sechs Glühwürmchen-Kalmare schießen mit Rückstoß voran und gleiten, blaue Lichtpunkte funkeln, drei große leuchten an den Armspitzen', make: () => { const L = clamp(Math.min(W, H) * .66, 300, 660), e = baseEvent(L, 28, .34, 6); e.trio = [{ dx: 0, dy: 0, s: 1, off: 0, j: 0, seed: 1 }, { dx: -1.2, dy: .7, s: .8, off: .9, j: .3, seed: 2 }, { dx: -2.1, dy: -.4, s: .7, off: 1.6, j: -.2, seed: 3 }, { dx: -3.1, dy: .45, s: .85, off: .4, j: .1, seed: 4 }, { dx: -4.1, dy: -.55, s: .75, off: 1.2, j: -.1, seed: 5 }, { dx: -5.1, dy: .25, s: .9, off: 2.1, j: .2, seed: 6 }]; return e; }, draw: drawSquids },
-    { k: 'lantern', glow: true, nm: 'Laternenfische', sub: 'drei Schwärme aus je sechs kleinen Fischen, abwechselnd von links und rechts, die waagerecht und geradeaus durchs Riff schwimmen; Lichterreihen am Bauch, Blitzwellen laufen durch den Schwarm', make: () => { const L = clamp(Math.min(W, H) * .15, 75, 165), e = baseEvent(L, 54, .45, 6); e.wave = 18; e.v = (W + 12 * L) / e.wave; e.school = []; for (let i = 0; i < 18; i++) { const j = i % 6, r = Math.floor(j / 3); e.school.push({ g: Math.floor(i / 6), ox: -(j % 3) * L * 1.6 - r * L * .8, oy: (r - .5) * L * 1.3 + (j % 3) * L * .3, w: .8 + hash(i) * .5, p: hash(i + 9) * TAU, s: .85 + hash(i + 40) * .3 }); } return e; }, draw: drawLanterns },
     { k: 'atolla', glow: true, nm: 'Kronenqualle', sub: 'tiefrot, pulsiert langsam; am Rand läuft ein Ring aus blauem Licht wie ein Rad, ein sehr langer Fangfaden schleppt nach', make: () => { const L = clamp(Math.min(W, H) * .26, 120, 280), e = baseEvent(L, 34, .38, 2); e.y0 = Math.min(H * .3 + L * .9, sandY - L * .2); /* it pulses upwards, so it starts lower */ e.yo = 0; e.vy = 0; e.lc = 0; return e; }, draw: drawAtolla }
   ];
   const BY = {}; LIST.forEach(v => { BY['g_' + v.k] = v; });
@@ -1885,7 +1842,7 @@ const GV = (() => {
     LIST, has: kind => !!BY[kind], glow: kind => !!(BY[kind] && BY[kind].glow), name: kind => BY[kind] && BY[kind].nm,
     make: kind => { const e = BY[kind].make(); e.kind = kind; e.ph = 0; return e; },
     draw: (g, e) => { const dt = clamp(e.t - (e._lt === undefined ? e.t : e._lt), 0, .1); e._lt = e.t; BY[e.kind].draw(g, e, dt); },
-    fishStep, dur: kind => kind === 'g_jaw' ? clamp(S.sharkSeconds, 8, 120) * 6 + 4.4 : ({ manta: 26, jelly: 36, seahorse: 38, wshark: 38, bottle: 30, puffer: 28, angler: 34, comb: 32, squid: 28, lantern: 54, atolla: 34 })[kind.slice(2)] || 30
+    fishStep, dur: kind => kind === 'g_jaw' ? clamp(S.sharkSeconds, 8, 120) * 6 + 4.4 : ({ manta: 26, jelly: 36, seahorse: 38, wshark: 38, bottle: 30, puffer: 28, angler: 34, comb: 32, squid: 28, atolla: 34 })[kind.slice(2)] || 30
   };
 })();
 
@@ -3563,10 +3520,9 @@ const VIS_META = {
   angler:   { nm: 'Anglerfisch', sub: 'leuchtet: Köder an der Angel', col: '#2fd6c4' },
   comb:     { nm: 'Rippenqualle', sub: 'leuchtet: Regenbogen-Wellen', col: '#8fd0ff' },
   squid:    { nm: 'Leuchtkalmare', sub: 'leuchten: blaue Lichtpunkte', col: '#c25a5a' },
-  lantern:  { nm: 'Laternenfische', sub: 'leuchten: Schwarm mit Lichterreihen', col: '#46aaff' },
   atolla:   { nm: 'Kronenqualle', sub: 'leuchtet: blauer Lichtring', col: '#9a1530' }
 };
-const GKEYS = ['manta', 'jelly', 'seahorse', 'wshark', 'bottle', 'puffer', 'angler', 'comb', 'squid', 'lantern', 'atolla'];
+const GKEYS = ['manta', 'jelly', 'seahorse', 'wshark', 'bottle', 'puffer', 'angler', 'comb', 'squid', 'atolla'];
 // the gallery visitors are off in the fixed order (on) but on in random mode (ron)
 const VIS_DEFAULT = [['ws', 5], ['dol', 3], ['wh', 3], ['tur', 2], ['sub', 2], ['kr', 4], ['near', 3], ['gr', 3]].map(([k, gap]) => ({ k, gap, on: true, ron: true }))
   .concat(GKEYS.map(k => ({ k, gap: 3, on: false, ron: true })));
