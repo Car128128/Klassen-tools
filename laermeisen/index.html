@@ -50,6 +50,10 @@ html, body { height: 100%; margin: 0; background: var(--stage); color: var(--tex
 .row { display: grid; gap: 4px; }
 .row label { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
 .row label output { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--accent); }
+.scene-sel, .tline input { font: inherit; padding: 3px 6px; border: 1px solid var(--muted); border-radius: 6px; background: transparent; color: inherit; }
+.scene-sel { width: 100%; margin: 2px 0; }
+.tl-scene { grid-column: 1 / -1; font-weight: 700; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.tl-scene small { font-weight: 400; color: var(--muted); margin-left: 8px; font-variant-numeric: tabular-nums; }
 .tline { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
 .tline input { width: 5.5em; font: inherit; padding: 3px 6px; border: 1px solid var(--muted); border-radius: 6px; background: transparent; color: inherit; }
 .hint { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
@@ -149,6 +153,12 @@ details .row + .row { margin-top: 10px; }
   <div id="micStatus">Mikrofon aus. Zum Testen Leertaste halten oder Testlautstärke nutzen.</div>
 
   <div class="row">
+    <label for="sceneSel">Szene</label>
+    <select id="sceneSel" class="scene-sel"><option value="park">Park mit Drachen</option><option value="rocket">Raketenstart</option></select>
+    <div class="hint">Nach jeder Runde kommt die nächste Szene. Eine Auswahl hier startet sofort neu.</div>
+  </div>
+
+  <div class="row">
     <label for="tInput">Zeit t <output id="tOut">–</output></label>
     <div class="tline"><input id="tInput" type="number" min="0" max="10" step="0.1" placeholder="auto" inputmode="decimal"> <span>s</span> <button id="tAuto" type="button">auto</button></div>
     <div class="hint">Abstand zwischen zwei Ameisen (0 bis 10 s, 0 = so schnell wie möglich). Leer = aus dem Zeitstrahl. Ein fester Wert lässt den Zeitstrahl entsprechend schneller oder langsamer ablaufen.</div>
@@ -178,6 +188,10 @@ details .row + .row { margin-top: 10px; }
   <div class="stats">
     <span>Minute <b id="clockOut">0</b> von <b id="endOut">0</b></span>
   </div>
+  <div class="stats">
+    <span>Eine Runde dauert <b id="durOut">–</b></span>
+  </div>
+  <div class="hint">Gerechnet mit Zeitstrahl, Zeit t und Zeitraffer, bis zum Ende des Finales. Lärm, Einstürze und ein sehr kleines t verlängern sie.</div>
 
   <details>
     <summary>Weitere Einstellungen</summary>
@@ -227,6 +241,7 @@ details .row + .row { margin-top: 10px; }
     <div class="intro-opts">
       <label><input type="checkbox" id="introHide" checked> Regler ausblenden (Taste H)</label>
       <label><input type="checkbox" id="introFs" checked> Vollbild</label>
+      <label>Erste Szene <select id="introScene" class="scene-sel" style="width:auto"><option value="park">Park mit Drachen</option><option value="rocket">Raketenstart</option></select></label>
     </div>
     <div class="btns intro-btns">
       <button id="introStart" class="primary">Mit Mikrofon starten</button>
@@ -243,7 +258,7 @@ details .row + .row { margin-top: 10px; }
       <h2 id="tlTitle">Zeitstrahl: Wann bauen die Ameisen was?</h2>
       <button id="tlClose">Schließen</button>
     </div>
-    <div class="hint">Balken verschieben legt den Start fest. Am linken oder rechten Rand ziehen ändert die Dauer bis zur Fertigstellung. Was sich überlappt, wird gleichzeitig gebaut. Wenn alles fertig ist, folgen Schuss und Zersplittern. Tastatur: Pfeiltasten verschieben, mit Umschalt ändern sie die Länge.</div>
+    <div class="hint">Balken verschieben legt den Start fest. Am linken oder rechten Rand ziehen ändert die Dauer bis zur Fertigstellung. Was sich überlappt, wird gleichzeitig gebaut. Wenn alles fertig ist, folgt das Finale der Szene. Tastatur: Pfeiltasten verschieben, mit Umschalt ändern sie die Länge.</div>
     <div class="tl-grid" id="tlGrid"></div>
     <div class="tl-foot">
       <span id="tlInfo"></span>
@@ -504,6 +519,197 @@ details .row + .row { margin-top: 10px; }
     return finishSlots(list, Rn);
   })();
 
+  // ---------- scene 2 "Raketenstart": launch tower, rocket, radar dish ----------
+  const segD = (x, y, ax, ay, bx, by) => {
+    const dx = bx - ax, dy = by - ay, t = clamp01(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy));
+    return Math.hypot(x - ax - dx * t, y - ay - dy * t);
+  };
+  const TOWER_FRAC = 1.0, TOWER_LX = 0.1, TOWER_ARMS = [0.46, 0.72], ARM_END = 0.3;
+  const towerSlots = (() => {
+    const Rn = R / TOWER_FRAC, LX = TOWER_LX, TOP = 0.86;
+    const parts = [[-LX, 0, -LX, TOP, 0.032], [LX, 0, LX, TOP, 0.032]];
+    for (let y = 0; y < TOP - 0.05; y += TOP / 3) parts.push([-LX, y, LX, y + TOP / 3, 0.02], [LX, y, -LX, y + TOP / 3, 0.02], [-LX, y, LX, y, 0.02]);
+    parts.push([-0.15, TOP + 0.015, 0.15, TOP + 0.015, 0.026], [0, TOP + 0.02, 0, 1, 0.016]);
+    const armOf = (x, y) => {
+      for (let i = 0; i < TOWER_ARMS.length; i++) {
+        const ay = TOWER_ARMS[i];
+        if (x > LX + 0.025 && segD(x, y, LX, ay, ARM_END - 0.02, ay) < 0.022) return i;
+        if (x > ARM_END - 0.035 && x < ARM_END && Math.abs(y - ay) < 0.06) return i;
+      }
+      return -1;
+    };
+    const pts = poisson([], Rn * 0.85, 30000, () => {
+      const x = rnd(-0.18, ARM_END), y = rnd(Rn * 0.3, 1);
+      return parts.some(q => segD(x, y, q[0], q[1], q[2], q[3]) < q[4]) || armOf(x, y) >= 0 ? { x, y } : null;
+    });
+    for (const q of pts) { q.arm = armOf(q.x, q.y); }
+    return finishSlots(pts, Rn);
+  })();
+  const ROCKET_FRAC = 0.95, PORT_Y = 0.6, PORT_R = 0.058, ROCKET_BW = 0.105;
+  const rocketSlots = (() => {
+    const Rn = R / ROCKET_FRAC, BW = ROCKET_BW;
+    const inside = (x, y) => {
+      const ax = Math.abs(x);
+      if (Math.hypot(x, y - PORT_Y) < PORT_R) return false;                    // porthole
+      if (ax > BW - 0.01 && y < 0.27 && ax < BW + 0.115 * clamp01((0.27 - y) / 0.15)) return true;   // fins
+      if (y < 0.06) return ax < 0.055 + y * 0.6;                                // nozzle
+      if (y < 0.74) return ax < BW;                                             // body
+      return ax < BW * Math.sqrt(Math.max(0, (1 - y) / 0.26));                  // nose cone
+    };
+    return finishSlots(poisson([], Rn * 0.9, 30000, () => {
+      const x = rnd(-0.27, 0.27), y = rnd(Rn * 0.3, 1);
+      return inside(x, y) ? { x, y } : null;
+    }), Rn);
+  })();
+  const DISH_FRAC = 0.5, DISH_P = [0, 0.48], DISH_A0 = 0.45;
+  const dishSlots = (() => {
+    const Rn = R / DISH_FRAC;
+    const bowl = (lx, ly) => {
+      const ax = Math.abs(lx);
+      if (ax <= 0.46 && ly >= 0.05 + 0.75 * lx * lx && ly <= 0.31) return true;   // bowl seen from the side
+      if (ax < 0.026 && ly > 0.25 && ly < 0.52) return true;  // feed arm
+      return Math.hypot(lx, ly - 0.55) < 0.055;               // feed horn
+    };
+    const stand = (x, y) => (y < 0.07 && Math.abs(x) < 0.2 - y) || (Math.abs(x) < 0.05 && y < DISH_P[1]) || Math.hypot(x - DISH_P[0], y - DISH_P[1]) < 0.075;
+    const c0 = Math.cos(DISH_A0), s0 = Math.sin(DISH_A0);
+    const pts = poisson([], Rn * 0.9, 20000, () => {
+      const x = rnd(-0.65, 0.45), y = rnd(Rn * 0.3, 1.15);
+      if (stand(x, y)) return { x, y };
+      const dx = x - DISH_P[0], dy = y - DISH_P[1];
+      const lx = dx * c0 + dy * s0, ly = -dx * s0 + dy * c0;
+      return bowl(lx, ly) ? { x, y, lx, ly, d: true } : null;
+    });
+    return finishSlots(pts, Rn);
+  })();
+
+  // ---------- generic: sample a shape into ant slots ----------
+  function shapeSlots(frac, xr, yr, inside, dens = 0.9, tries = 30000) {
+    const Rn = R / frac;
+    const pts = poisson([], Rn * dens, tries, () => {
+      const x = rnd(xr[0], xr[1]), y = rnd(Math.max(yr[0], Rn * 0.3), yr[1]);
+      const v = inside(x, y);
+      return v ? (v === true ? { x, y } : Object.assign({ x, y }, v)) : null;
+    });
+    return finishSlots(pts, Rn);
+  }
+
+  // ---------- scene 3 "Piratenbucht": lighthouse, treasure island, pirate ship ----------
+  const LIGHT_FRAC = 0.95;
+  const lightSlots = shapeSlots(LIGHT_FRAC, [-0.18, 0.18], [0, 1], (x, y) => {
+    const ax = Math.abs(x);
+    if (Math.hypot(x, y - 0.3) < 0.032 || Math.hypot(x, y - 0.52) < 0.032) return false;   // windows
+    if ((y < 0.1 && ax < 0.042) || Math.hypot(x, y - 0.1) < 0.042) return false;            // door
+    if (y < 0.04) return ax < 0.17;
+    if (y < 0.7) return ax < 0.13 - 0.045 * y / 0.7;
+    if (y < 0.745) return ax < 0.135;                                                       // gallery
+    if (y < 0.86) return ax > 0.055 && ax < 0.085;                                          // lantern room frame
+    if (y < 0.97) return ax < 0.11 * (0.97 - y) / 0.11;                                     // roof
+    return ax < 0.022;
+  });
+  const ISLAND_FRAC = 0.7, PALM_TOP = [0.12, 0.62], DIG_X = -0.17;
+  const FRONDS = [[-0.3, 0.04, 0.12], [-0.17, 0.13, 0.1], [0.06, 0.15, 0.08], [0.26, 0.07, 0.13], [0.33, -0.03, 0.12]];
+  const moundY = (x) => 0.11 * (1 - (x / 0.3) ** 2);
+  const islandSlots = shapeSlots(ISLAND_FRAC, [-0.32, 0.48], [0, 0.8], (x, y) => {
+    if (y <= moundY(x)) return true;                                                        // sand mound
+    if (segD(x, y, 0, 0.06, 0.05, 0.35) < 0.03 || segD(x, y, 0.05, 0.35, PALM_TOP[0], PALM_TOP[1]) < 0.027) return true;   // bent palm trunk
+    if (Math.hypot(x - 0.1, y - 0.585) < 0.026 || Math.hypot(x - 0.145, y - 0.575) < 0.026) return true;                   // coconuts
+    for (const [dx, dy, dr] of FRONDS) for (let k = 0; k <= 20; k++) {
+      const t = k / 20, px = PALM_TOP[0] + dx * t, py = PALM_TOP[1] + dy * t - dr * t * t;
+      if (Math.hypot(x - px, y - py) < 0.026 * (1 - t * 0.45)) return true;
+    }
+    return false;
+  });
+  const SHIP_FRAC = 0.75, SAIL = [0.045, 0.34, 0.38, 0.78], PORT = [-0.2, 0.115];
+  const shipSlots = shapeSlots(SHIP_FRAC, [-0.6, 0.48], [0, 1], (x, y) => {
+    if (Math.hypot(x - PORT[0], y - PORT[1]) < 0.03 || Math.hypot(x - 0.06, y - PORT[1]) < 0.03) return false;   // cannon ports
+    const lo = 0.1 * (x / 0.42) ** 2, xl = -0.32 - 0.14 * Math.min(1, y / 0.2), xr = 0.36 + 0.08 * Math.min(1, y / 0.3);
+    if (y >= lo && x >= xl && x <= xr && (y <= 0.2 || (x > 0.2 && y <= 0.3))) return true;   // hull with raised stern
+    if (segD(x, y, -0.42, 0.2, -0.58, 0.3) < 0.016) return true;                            // bowsprit
+    if (Math.abs(x - 0.02) < 0.022 && y > 0.18 && y < 0.98) return true;                    // mast
+    if (Math.abs(x - 0.02) < 0.065 && y > 0.82 && y < 0.86) return true;                    // crow's nest
+    if (x > SAIL[0] && x < SAIL[1] && y > SAIL[2] && y < SAIL[3]) return { sail: true };
+    if (x > 0.04 && x < 0.17 && Math.abs(y - 0.935) < 0.04 * (1 - (x - 0.04) / 0.13)) return { flag: true };
+    return false;
+  });
+
+  // ---------- scene 4 "Zirkus": big top, tightrope, elephant on a ball ----------
+  const TENT_FRAC = 0.58;
+  const tentSlots = shapeSlots(TENT_FRAC, [-0.5, 0.5], [0, 1.04], (x, y) => {
+    const ax = Math.abs(x);
+    if ((ax < 0.08 && y < 0.24) || Math.hypot(x, y - 0.24) < 0.08) return false;           // entrance
+    if (y < 0.38) return ax < 0.36;                                                         // walls
+    if (y < 0.47) return ax < 0.47 && y > 0.47 - 0.08 * Math.abs(Math.sin(x * Math.PI / 0.135));   // scalloped skirt
+    if (y < 0.93) {
+      const w = 0.47 * Math.pow((0.93 - y) / 0.46, 1.5);                                    // big top: curved roof
+      if (ax > w + 0.01) return false;
+      for (let k = -2; k <= 2; k++) if (k && Math.abs(x / Math.max(w, 0.05) - k * 0.42) < 0.08 && y < 0.82) return false;   // stripes
+      return true;
+    }
+    if (ax < 0.014) return true;                                                            // pole
+    return x > 0.014 && x < 0.13 && Math.abs(y - 0.99) < 0.035 * (1 - (x - 0.014) / 0.116) ? { flag: true } : false;
+  });
+  const ROPE_H = 0.8, ROPE_X = 0.4, ROPE_SAG = 0.04;
+  const ropeY = (x) => ROPE_H - ROPE_SAG * Math.sin(Math.PI * (x + ROPE_X) / (2 * ROPE_X));
+  const ropeSlots = shapeSlots(1, [-0.46, 0.46], [0, 0.88], (x, y) => {
+    for (const px of [-ROPE_X, ROPE_X]) {
+      if (Math.abs(x - px) < 0.02 && y < ROPE_H + 0.01) return true;                       // pole
+      if (Math.abs(x - px) < 0.055 && y < 0.035) return true;                               // foot
+      if (Math.abs(x - px) < 0.05 && Math.abs(y - ROPE_H - 0.005) < 0.014) return true;     // platform
+    }
+    return Math.abs(x) < ROPE_X - 0.02 && Math.abs(y - ropeY(x)) < 0.011;                  // the rope
+  }, 0.85, 40000);
+  const ELE_FRAC = 0.72, BALL_C = [0, 0.18], BALL_R = 0.18, TRUNK_P = [-0.34, 0.64];
+  const eleSlots = shapeSlots(ELE_FRAC, [-0.5, 0.36], [0, 0.86], (x, y) => {
+    if (Math.hypot(x - BALL_C[0], y - BALL_C[1]) < BALL_R) return { ball: true };
+    if (Math.hypot(x + 0.29, y - 0.75) < 0.02) return false;                                // eye
+    const top = BALL_C[1] + Math.sqrt(Math.max(0, BALL_R ** 2 - x * x));
+    if ((Math.abs(x + 0.11) < 0.045 || Math.abs(x - 0.11) < 0.045) && y < 0.54 && y > top - 0.01) return true;   // legs on the ball
+    if (((x - 0.02) / 0.25) ** 2 + ((y - 0.62) / 0.15) ** 2 < 1) return true;              // body
+    if (Math.hypot(x + 0.26, y - 0.72) < 0.105) return true;                                // head
+    if (((x + 0.17) / 0.075) ** 2 + ((y - 0.71) / 0.11) ** 2 < 1) return true;             // ear
+    if (segD(x, y, 0.25, 0.66, 0.31, 0.54) < 0.016) return true;                            // tail
+    if (segD(x, y, -0.33, 0.7, -0.37, 0.56) < 0.034 || segD(x, y, -0.37, 0.56, -0.36, 0.46) < 0.029 || segD(x, y, -0.36, 0.46, -0.31, 0.42) < 0.025) return { trunk: true };
+    return false;
+  });
+
+  // ---------- scene 5 "Wintermärchen": house on a hill, snowman, sled ----------
+  const HOUSE_FRAC = 0.5, CHIMNEY = [0.19, 0.92];
+  const houseSlots = shapeSlots(HOUSE_FRAC, [-0.42, 0.42], [0, 0.95], (x, y) => {
+    const ax = Math.abs(x);
+    if (x > 0.08 && x < 0.22 && y < 0.3) return false;                                      // door
+    if (x > -0.25 && x < -0.05 && y > 0.2 && y < 0.38 && Math.abs(x + 0.15) > 0.013 && Math.abs(y - 0.29) > 0.013) return false;   // window with cross
+    if (y < 0.5) return ax < 0.3;
+    if (x > 0.14 && x < 0.24 && y < CHIMNEY[1]) return true;                                 // chimney
+    return y < 0.86 && ax < 0.4 * (0.86 - y) / 0.36;                                         // roof
+  });
+  const SNOW_FRAC = 0.62;
+  const snowmanSlots = shapeSlots(SNOW_FRAC, [-0.36, 0.36], [0, 0.93], (x, y) => {
+    const ax = Math.abs(x);
+    for (const [hx, hy] of [[-0.045, 0.69], [0.025, 0.695], [-0.01, 0.41], [-0.01, 0.5]]) if (Math.hypot(x - hx, y - hy) < 0.019) return false;   // eyes, buttons
+    if (Math.hypot(x, y - 0.17) < 0.17 || Math.hypot(x, y - 0.45) < 0.13 || Math.hypot(x, y - 0.665) < 0.09) return true;
+    if (y > 0.735 && y < 0.765 && ax < 0.12) return true;                                    // hat brim
+    if (y >= 0.765 && y < 0.91 && ax < 0.075) return true;                                   // hat
+    if (x < -0.07 && segD(x, y, -0.08, 0.665, -0.21, 0.655) < 0.024 * clamp01((x + 0.23) / 0.14)) return true;   // carrot nose
+    if (segD(x, y, -0.12, 0.48, -0.33, 0.6) < 0.016 || segD(x, y, -0.27, 0.565, -0.3, 0.64) < 0.012) return true;   // stick arms
+    if (segD(x, y, 0.12, 0.48, 0.33, 0.58) < 0.016 || segD(x, y, 0.27, 0.555, 0.33, 0.5) < 0.012) return true;
+    return false;
+  });
+  const SLED_FRAC = 0.42;
+  const sledSlots = shapeSlots(SLED_FRAC, [-0.46, 0.5], [0, 0.42], (x, y) => {
+    if (x > -0.44 && x < 0.34 && y < 0.055) return true;                                     // runner
+    if (x > 0.34 && Math.abs(Math.hypot(x - 0.34, y - 0.15) - 0.12) < 0.03) return true;    // runner curls up at the front
+    if (x > -0.42 && x < 0.3 && y > 0.19 && y < 0.27) return true;                          // seat
+    for (const sx of [-0.3, -0.05, 0.2]) if (Math.abs(x - sx) < 0.03 && y < 0.2) return true;   // struts
+    return false;
+  });
+  const HILL = () => ({ h: size * 0.2, xa: cx - size * 0.08, xb: cx + size * 0.26 });
+  function hillHeight(x) {
+    const { h, xa, xb } = HILL();
+    if (x <= xa) return h;
+    if (x >= xb) return 0;
+    return h * 0.5 * (1 + Math.cos(Math.PI * (x - xa) / (xb - xa)));
+  }
+
   // ---------- objects 4-6: kite string, kite, longer string ----------
   const STR_N = 22, EXT_N = 34, KITE_N = 0.3;
   const lineSlots = (n) => Array.from({ length: n }, (_, i) => ({ x: 0, y: 0, nb: [], kids: [], parent: null, ant: null, reserved: false, cx: 0, cy: 0, rot: 0, i, head: 0, line: true }));
@@ -532,8 +738,417 @@ details .row + .row { margin-top: 10px; }
   const kite = { key: "kite", name: "Drachen", slots: kiteSlots, frac: 1, zoom: 1, swayK: 0, ox: 0, oy: 0 };
   const LINE = [str, ext];
   const dog = { key: "dog", name: "Hund", slots: dogSlots, frac: DOG_FRAC, zoom: 1, swayK: 0.3, ox: 0, oy: 0, b: 0, p: 0, run: null, done: false };
-  const WIND_OBJS = [tree, fir, lamp, ball, human, dog];
-  const OBJS = [fir, tree, lamp, ball, dog, human, str, ext, kite];   // drawing order: back to front
+  const tower = { key: "tower", name: "Startturm", slots: towerSlots, frac: TOWER_FRAC, zoom: 1, swayK: 0.55, ox: 0, oy: 0, arm: 0 };
+  const rocket = { key: "rocket", name: "Rakete", slots: rocketSlots, frac: ROCKET_FRAC, zoom: 1, swayK: 0.22, ox: 0, oy: 0, lift: 0, v: 0, shake: 0 };
+  const dish = { key: "dish", name: "Radarschüssel", slots: dishSlots, frac: DISH_FRAC, zoom: 1, swayK: 0.45, ox: 0, oy: 0, ang: DISH_A0 };
+  const light = { key: "light", name: "Leuchtturm", slots: lightSlots, frac: LIGHT_FRAC, zoom: 1, swayK: 0.35, ox: 0, oy: 0 };
+  const island = { key: "island", name: "Schatzinsel", slots: islandSlots, frac: ISLAND_FRAC, zoom: 1, swayK: 0.8, ox: 0, oy: 0 };
+  const ship = { key: "ship", name: "Piratenschiff", slots: shipSlots, frac: SHIP_FRAC, zoom: 1, swayK: 0.3, ox: 0, oy: 0, bulge: 0.03, kick: 0, tilt: 0 };
+  const tent = { key: "tent", name: "Zirkuszelt", slots: tentSlots, frac: TENT_FRAC, zoom: 1, swayK: 0.4, ox: 0, oy: 0, lift: 0, dx: 0, v: 0, tilt: 0 };
+  const rope = { key: "rope", name: "Hochseil", slots: ropeSlots, frac: 1, zoom: 1, swayK: 0.25, ox: 0, oy: 0 };
+  const ele = { key: "ele", name: "Elefant auf Ball", slots: eleSlots, frac: ELE_FRAC, zoom: 1, swayK: 0.3, ox: 0, oy: 0, rock: 0, trunk: 0 };
+  const house = { key: "house", name: "Haus", slots: houseSlots, frac: HOUSE_FRAC, zoom: 1, swayK: 0.2, ox: 0, oy: 0 };
+  const snowman = { key: "snowman", name: "Schneemann", slots: snowmanSlots, frac: SNOW_FRAC, zoom: 1, swayK: 0.35, ox: 0, oy: 0 };
+  const sled = { key: "sled", name: "Schlitten", slots: sledSlots, frac: SLED_FRAC, zoom: 1, swayK: 0.1, ox: 0, oy: 0, ride: false, v: 0, tilt: 0 };
+  const OBJS = [fir, tree, lamp, ball, dog, human, str, ext, kite, tower, rocket, dish, light, island, ship, tent, rope, ele, house, sled, snowman];   // drawing order: back to front
+  const SCENES = {
+    park: { key: "park", name: "Park mit Drachen", objs: [tree, fir, lamp, ball, dog, human, str, ext, kite], rows: [tree, fir, lamp, ball, human, dog, str, kite, ext],
+            wind: [tree, fir, lamp, ball, human, dog], finale: "Anstoß", finaleSec: 25 },
+    rocket: { key: "rocket", name: "Raketenstart", objs: [tower, rocket, dish], rows: [tower, rocket, dish],
+              wind: [tower, rocket, dish], finale: "Start", finaleSec: 15 },
+  };
+  let cur = SCENES.park;
+
+  // ---------- ground height (the winter scene has a hill) ----------
+  function terr(x) { return cur.terrain ? cur.terrain(x) : 0; }
+  function groundAt(x) { return groundY - terr(x); }
+
+  // ---------- special ants that act in a finale (pirate, tightrope walker, sled rider) ----------
+  function makeActor(acc, x, y) { return { a: newAnt({ pace: 1 }), acc, x, y, ang: Math.PI, u: 0, mode: "walk" }; }
+  function followPath(A, pts, speed, dt) {
+    let tot = 0; const seg = [];
+    for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); tot += l; }
+    A.u += speed * dt;
+    let d = Math.min(A.u, tot), i = 0;
+    while (i < seg.length - 1 && d > seg[i]) { d -= seg[i]; i++; }
+    const P = pts[i], Q = pts[i + 1] || pts[i], q = seg[i] ? d / seg[i] : 1;
+    A.x = lerp(P[0], Q[0], q); A.y = lerp(P[1], Q[1], q);
+    if (seg[i]) A.ang = angLerp(A.ang, Math.atan2(-(Q[1] - P[1]), Q[0] - P[0]), Math.min(1, dt * 10));
+    A.a.gait += dt * 16; A.mode = "walk";
+    return A.u >= tot;
+  }
+  function drawActor(A, now) {
+    const flip = Math.cos(A.ang) >= 0 ? 1 : -1, dir = flip;
+    drawAnt(A.a, A.x, A.y, A.ang, flip, A.mode, [null, null, null], now, 1);
+    const c = Math.cos(A.ang), sn = Math.sin(A.ang), lx = 0.24 * L, ly = -0.05 * L * flip;
+    const hx = A.x + lx * c + ly * sn, hy = A.y - lx * sn + ly * c;
+    ctx.lineWidth = Math.max(1, L * 0.045);
+    if (A.acc === "hat") {            // pirate tricorn
+      ctx.beginPath(); ctx.moveTo(hx - L * 0.18, hy - L * 0.07); ctx.lineTo(hx + L * 0.18, hy - L * 0.07);
+      ctx.lineTo(hx + L * 0.07, hy - L * 0.22); ctx.lineTo(hx - L * 0.09, hy - L * 0.19); ctx.closePath(); ctx.fill();
+    } else if (A.acc === "scarf") {   // red scarf and a bobble hat
+      ctx.strokeStyle = "#d33a2c"; ctx.lineWidth = L * 0.08;
+      ctx.beginPath(); ctx.moveTo(hx - dir * L * 0.08, hy + L * 0.07);
+      ctx.quadraticCurveTo(hx - dir * L * 0.3, hy + L * 0.03 + Math.sin(now * 0.02) * L * 0.05, hx - dir * L * 0.48, hy - L * 0.04 + Math.sin(now * 0.025) * L * 0.06);
+      ctx.stroke(); ctx.strokeStyle = "#000";
+      ctx.beginPath(); ctx.arc(hx, hy - L * 0.06, L * 0.1, Math.PI, 0); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx, hy - L * 0.2, L * 0.05, 0, TAU); ctx.fill();
+    } else if (A.acc === "pole") {    // balancing pole
+      const tl = A.poleTilt || 0, pc = Math.cos(tl), ps = Math.sin(tl), px = A.x, py = A.y - L * 0.22;
+      ctx.beginPath(); ctx.moveTo(px - pc * L * 1.1, py - ps * L * 1.1); ctx.lineTo(px + pc * L * 1.1, py + ps * L * 1.1); ctx.stroke();
+    }
+    if (A.chest) drawChest(A.x, A.y - L * 0.25, L * 0.9, 0);
+  }
+  function drawChest(x, y, w, open) {
+    const h = w * 0.55;
+    ctx.fillStyle = "#000"; ctx.fillRect(x - w / 2, y - h, w, h);
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, w * 0.07);
+    ctx.beginPath(); ctx.moveTo(x - w / 2, y - h * 0.5); ctx.lineTo(x + w / 2, y - h * 0.5); ctx.stroke();
+    if (open > 0) { ctx.fillStyle = "#f2c230"; ctx.beginPath(); ctx.ellipse(x, y - h, w * 0.46, h * 0.45 * open, 0, Math.PI, 0); ctx.fill(); }
+    ctx.save(); ctx.translate(x + w / 2, y - h); ctx.rotate(-open * 1.9);
+    ctx.fillStyle = "#000"; ctx.beginPath(); ctx.moveTo(-w, 0); ctx.quadraticCurveTo(-w / 2, -h * 0.9, 0, 0); ctx.closePath(); ctx.fill();
+    ctx.restore(); ctx.strokeStyle = "#000"; ctx.fillStyle = "#000";
+  }
+  function addBit(kind, x, y, vx, vy, max, burst) { bits.push({ kind, x, y, vx, vy, life: 0, max, r: rnd(0.6, 1.25), burst: !!burst }); }
+  function sparkle(x, y, r) {
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.25, y - r * 0.25); ctx.lineTo(x + r, y); ctx.lineTo(x + r * 0.25, y + r * 0.25);
+    ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.25, y + r * 0.25); ctx.lineTo(x - r, y); ctx.lineTo(x - r * 0.25, y - r * 0.25); ctx.closePath(); ctx.fill();
+  }
+  function drawBits(dt) {
+    for (let i = bits.length - 1; i >= 0; i--) {
+      const b = bits[i];
+      b.life += dt;
+      if (b.life > b.max || b.x > W + 40 || b.x < -60 || b.y > groundAt(b.x) + (b.kind === "snow" ? 0 : 20)) { bits.splice(i, 1); continue; }
+      if (b.kind === "dirt") b.vy += size * 2.2 * dt;
+      else if (b.kind === "gold") b.vy -= size * 0.03 * dt;
+      else if (b.kind === "snow") {
+        const k = b.burst ? 0.6 : 2;
+        b.vx += (size * (0.02 + level * 0.5) - b.vx) * Math.min(1, dt * k * 0.5) + Math.sin(b.life * 2 + b.r * 9) * size * 0.02 * dt;
+        b.vy += (size * (0.035 + 0.05 * (b.r - 0.6)) - b.vy) * Math.min(1, dt * k);
+      }
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      const fade = 1 - b.life / b.max;
+      if (b.kind === "dirt") { ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(b.x, b.y, L * 0.06 * b.r, 0, TAU); ctx.fill(); }
+      else if (b.kind === "gold") { ctx.fillStyle = "#e8a90c"; sparkle(b.x, b.y, L * 0.16 * b.r * fade); }
+      else { ctx.fillStyle = "rgba(120,148,180," + (0.85 * Math.min(1, fade * 4)).toFixed(3) + ")"; ctx.beginPath(); ctx.arc(b.x, b.y, L * 0.12 * b.r, 0, TAU); ctx.fill(); }
+    }
+    ctx.fillStyle = "#000";
+  }
+
+  // ---------- scene 3: Piratenbucht ----------
+  SCENES.pirate = {
+    key: "pirate", name: "Piratenbucht", objs: [light, island, ship], rows: [light, island, ship], wind: [light, island, ship], finale: "Kanone", finaleSec: 25,
+    layout() {
+      const t = performance.now() / 1000;
+      light.ox = Math.max(leftEdge + size * 0.17, cx - size * 0.44); light.oy = groundY;
+      island.ox = cx - size * 0.06; island.oy = groundY;
+      ship.ox = Math.min(W - size * SHIP_FRAC * 0.46, cx + size * 0.42) + ship.kick * size * 0.03;
+      ship.oy = groundY + size * 0.012 + Math.sin(t * 1.1) * size * 0.006; ship.tilt = Math.sin(t * 0.9) * 0.018;
+    },
+    pose(now) {
+      const t = now / 1000;
+      ship.bulge += (0.025 + 0.12 * level + 0.008 * Math.sin(t * 1.3) - ship.bulge) * 0.05;   // the sail swells in the wind
+      for (const sl of shipSlots) {
+        if (sl.sail) {
+          const u = (sl.x - SAIL[0]) / (SAIL[1] - SAIL[0]), v = (sl.y - SAIL[2]) / (SAIL[3] - SAIL[2]);
+          sl.cx = sl.x + ship.bulge * Math.pow(u, 0.8) * Math.sin(Math.PI * v); sl.cy = sl.y;
+        } else if (sl.flag) {
+          const u = (sl.x - 0.04) / 0.13;
+          sl.cy = sl.y + 0.012 * u * Math.sin(t * (6 + 6 * level) + sl.x * 40); sl.cx = sl.x + 0.012 * level * u;
+        }
+      }
+    },
+    reset() { ship.bulge = 0.03; ship.kick = 0; },
+    deck(x, now) { return bend(ship, x, 0.2 + L * 0.3 / ship.scale, now); },
+    spot(now) { return bend(island, DIG_X, moundY(DIG_X) + L * 0.3 / island.scale, now); },
+    muzzle(now) {
+      const P = bend(ship, PORT[0], PORT[1], now), T = bend(light, 0, 0.8, now);
+      const dx = T.x - P.x, dy = T.y - P.y - size * 0.25, d = Math.hypot(dx, dy) || 1, len = scene.cannon * size * 0.075;
+      return [P.x, P.y, P.x + dx / d * len, P.y + dy / d * len];
+    },
+    start(now) {
+      const d = this.deck(0.15, now);
+      scene.actor = makeActor("hat", d.x, d.y); scene.ph = "walk";
+    },
+    run(dt, now) {
+      const A = scene.actor, T = scene.t - scene.t0, sp = this.spot(now);
+      const toIsland = () => {
+        const bow = this.deck(-0.36, now);
+        return [[this.deck(0.15, now).x, this.deck(0.15, now).y], [bow.x, bow.y], [(bow.x + sp.x) / 2, Math.min(bow.y, sp.y) - L * 2.2], [sp.x + L * 0.5, sp.y]];
+      };
+      const fast = Math.max(1, S.speed * 0.2);
+      if (scene.ph === "walk") {
+        if (followPath(A, toIsland(), L * 4 * fast, dt)) { scene.ph = "dig"; scene.t0 = scene.t; }
+      } else if (scene.ph === "dig") {
+        // the pirate digs where the X would be; sand flies, the chest comes up
+        A.mode = "walk"; A.a.gait += dt * 30; A.ang = Math.PI + 0.35; A.x = sp.x + L * 0.5; A.y = sp.y;
+        if (Math.random() < dt * 24) addBit("dirt", sp.x - L * 0.2, sp.y + L * 0.2, rnd(-0.25, 0.08) * size, -rnd(0.25, 0.55) * size, 2);
+        scene.chest = clamp01((T - 0.8) / 1.4);
+        if (T > 2.4) { scene.ph = "open"; scene.t0 = scene.t; A.ang = Math.PI; }
+      } else if (scene.ph === "open") {
+        A.mode = "hold"; A.x = sp.x + L * 0.5; A.y = sp.y;
+        scene.chestOpen = ease(clamp01(T / 0.6));
+        if (Math.random() < dt * 16) addBit("gold", sp.x - L * 1.3 + rnd(-1, 1) * L * 0.25, sp.y - L * 0.2, rnd(-0.04, 0.04) * size, -rnd(0.05, 0.15) * size, 1.3);
+        if (T > 1.8) { scene.ph = "carry"; scene.t0 = scene.t; A.u = 0; A.chest = true; scene.chest = 0; }
+      } else if (scene.ph === "carry") {
+        // back to the ship with the treasure
+        const back = toIsland().reverse();
+        back[0] = [sp.x + L * 0.5, sp.y];
+        if (followPath(A, back, L * 4 * fast, dt)) { scene.ph = "aim"; scene.t0 = scene.t; A.mode = "hold"; A.ang = Math.PI; }
+      } else if (scene.ph === "aim") {
+        const d = this.deck(0.15, now); A.x = d.x; A.y = d.y; A.mode = "hold";
+        scene.cannon = ease(clamp01(T / 0.8));
+        if (T > 1.1) {
+          const m = this.muzzle(now);
+          scene.ph = "fly"; scene.t0 = scene.t; scene.ball = { x0: m[2], y0: m[3], x: m[2], y: m[3] }; ship.kick = 1; scene.flash = 0.18;
+          for (let k = 0; k < 12; k++) addPuff(m[2], m[3], -rnd(0.05, 0.4) * size, -rnd(0, 0.12) * size, size * rnd(0.02, 0.045));
+        }
+      } else if (scene.ph === "fly") {
+        const d = this.deck(0.15, now); A.x = d.x; A.y = d.y;
+        const tg = bend(light, 0, 0.8, now), u = clamp01(T / 1.0), b = scene.ball;
+        b.x = lerp(b.x0, tg.x, u); b.y = lerp(b.y0, tg.y, u) - Math.sin(Math.PI * u) * size * 0.16;
+        if (u >= 1) {
+          // boom: the lighthouse is hit and everything flies apart
+          knockDown(ants.filter(a => a.slot && cur.objs.includes(a.slot.obj)), now, { x: tg.x, y: tg.y });
+          for (let k = 0; k < 16; k++) addPuff(tg.x, tg.y, rnd(-0.4, 0.4) * size, rnd(-0.3, 0.2) * size, size * rnd(0.03, 0.06));
+          for (let k = 0; k < 14; k++) addBit("gold", tg.x + rnd(-1, 1) * L, tg.y + rnd(-1, 1) * L, rnd(-0.3, 0.3) * size, -rnd(0, 0.3) * size, 1.4);
+          ants.push(newAnt({ state: "fall", gx: A.x, gh: groundY - A.y, vx: size * 0.3, vy: size * 0.4, va: 10, k: 1, fast: 3 }));
+          scene.actor = null; scene.ball = null; scene.cannon = 0; scene.ph = "end"; scene.t0 = scene.t;
+        }
+      } else if (scene.ph === "end") return T > 1.6;
+      ship.kick = Math.max(0, ship.kick - dt * 2.5);
+      scene.flash = Math.max(0, scene.flash - dt);
+      return false;
+    },
+    drawBack(dt, now) {
+      // the lighthouse lamp shines and its beam sweeps the bay once the tower stands
+      if (share(light) < 0.95) return;
+      const c = bend(light, 0, 0.805, now), ph = now * 0.0009, co = Math.cos(ph), dir = co >= 0 ? 1 : -1;
+      const len = size * (0.3 + 0.9 * Math.abs(co)), hw = 0.08 + 0.1 * (1 - Math.abs(co));
+      ctx.fillStyle = "rgba(255,205,60," + (0.1 + 0.2 * Math.abs(co)).toFixed(3) + ")";
+      ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(c.x + dir * len, c.y - len * hw); ctx.lineTo(c.x + dir * len, c.y + len * hw); ctx.closePath(); ctx.fill();
+      const rr = light.scale * 0.1, g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, rr);
+      g.addColorStop(0, "rgba(255,210,70,0.95)"); g.addColorStop(1, "rgba(255,210,70,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, rr, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#000";
+    },
+    drawFront(dt, now) {
+      // water around the island and the ship
+      const x0 = island.ox - island.scale * 0.36, x1 = W + 10, t = now / 1000;
+      ctx.fillStyle = "rgba(110,155,200,0.12)"; ctx.fillRect(x0, groundY - size * 0.03, x1 - x0, size * 0.03 + 2);
+      ctx.strokeStyle = "rgba(60,105,150,0.55)"; ctx.lineWidth = Math.max(1.5, L * 0.08);
+      for (let k = 0; k < 2; k++) {
+        const y0 = groundY - size * (0.006 + k * 0.022);
+        ctx.beginPath();
+        for (let x = x0; x <= x1; x += 6) {
+          const y = y0 + Math.sin(x * 0.045 + t * (3 + k) + k * 2) * size * 0.005 * (1 + level * 2.5);
+          if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#000";
+      // treasure chest coming out of the sand
+      if (scene.chest > 0) {
+        const sp = this.spot(now), w = L * 1.3, by = sp.y + L * 0.3;
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, by + 1); ctx.clip();
+        drawChest(sp.x - L * 1.3, by + (1 - scene.chest) * w * 0.9, w, scene.chestOpen);
+        ctx.restore();
+      }
+      // cannon, muzzle flash and cannonball
+      if (scene.cannon > 0) {
+        const m = this.muzzle(now);
+        ctx.lineCap = "butt"; ctx.lineWidth = L * 0.32;
+        ctx.beginPath(); ctx.moveTo(m[0], m[1]); ctx.lineTo(m[2], m[3]); ctx.stroke(); ctx.lineCap = "round";
+        if (scene.flash > 0) { ctx.fillStyle = "#ffb52e"; sparkle(m[2], m[3], L * (0.6 + scene.flash * 4)); ctx.fillStyle = "#000"; }
+      }
+      if (scene.ball) { ctx.beginPath(); ctx.arc(scene.ball.x, scene.ball.y, L * 0.28, 0, TAU); ctx.fill(); }
+    },
+  };
+
+  // ---------- scene 4: Zirkus ----------
+  function trunkTip(now) {
+    const ct = Math.cos(ele.trunk), st = Math.sin(ele.trunk), dx = -0.31 - TRUNK_P[0], dy = 0.42 - TRUNK_P[1];
+    return bend(ele, TRUNK_P[0] + dx * ct - dy * st + ele.rock, TRUNK_P[1] + dx * st + dy * ct, now);
+  }
+  SCENES.circus = {
+    key: "circus", name: "Zirkus", objs: [tent, rope, ele], rows: [tent, rope, ele], wind: [tent, rope, ele], finale: "Manege", finaleSec: 25,
+    layout() {
+      tent.ox = Math.max(leftEdge + size * 0.28, cx - size * 0.44) + tent.dx; tent.oy = groundY - tent.lift;
+      rope.ox = Math.min(W - size * 0.46, cx + size * 0.25); rope.oy = groundY;
+      ele.ox = rope.ox; ele.oy = groundY;
+    },
+    pose(now) {
+      const t = now / 1000;
+      ele.rock = 0.022 * Math.sin(t * 0.9) + level * 0.03 * Math.sin(t * 2.3);   // the elephant balances on its ball
+      const rb = -ele.rock / BALL_R, ca = Math.cos(rb), sa = Math.sin(rb), ct = Math.cos(ele.trunk), st = Math.sin(ele.trunk);
+      for (const sl of eleSlots) {
+        if (sl.ball) {
+          const dx = sl.x - BALL_C[0], dy = sl.y - BALL_C[1];
+          sl.cx = BALL_C[0] + dx * ca - dy * sa; sl.cy = BALL_C[1] + dx * sa + dy * ca; sl.rot = rb;
+        } else {
+          let x = sl.x, y = sl.y;
+          if (sl.trunk) { const dx = x - TRUNK_P[0], dy = y - TRUNK_P[1]; x = TRUNK_P[0] + dx * ct - dy * st; y = TRUNK_P[1] + dx * st + dy * ct; }
+          sl.cx = x + ele.rock; sl.cy = y; sl.rot = sl.trunk ? ele.trunk : 0;
+        }
+      }
+      for (const sl of tentSlots) if (sl.flag) { const u = (sl.x - 0.014) / 0.116; sl.cy = sl.y + 0.014 * u * Math.sin(t * (6 + 6 * level) + sl.x * 40); }
+    },
+    reset() { tent.lift = 0; tent.dx = 0; tent.v = 0; tent.tilt = 0; ele.trunk = 0; },
+    start(now) { scene.actor = makeActor("pole", -30, groundY - L * 0.3); scene.actor.ang = 0; scene.ph = "walk"; },
+    run(dt, now) {
+      const A = scene.actor, T = scene.t - scene.t0;
+      if (scene.ph === "walk") {
+        // an ant with a balancing pole climbs the left pole and crosses the rope
+        const lp = bend(rope, -ROPE_X - 0.04, 0, now), lt = bend(rope, -ROPE_X - 0.04, ROPE_H + 0.01, now);
+        const pts = [[-30, groundY - L * 0.3], [lp.x, groundY - L * 0.3], [lt.x, lt.y]];
+        for (let i = 0; i <= 14; i++) {
+          const x = -ROPE_X + 2 * ROPE_X * i / 14, y = (Math.abs(x) < ROPE_X - 0.02 ? ropeY(x) : ROPE_H + 0.02) + L * 0.32 / rope.scale;
+          const q = bend(rope, x, y, now); pts.push([q.x, q.y]);
+        }
+        const onRope = A.u > Math.hypot(lt.x + 30, 0) + (groundY - lt.y) + L;
+        A.poleTilt = onRope ? Math.sin(now * 0.004) * 0.25 + level * 0.35 : 0;
+        if (followPath(A, pts, L * 3.2 * Math.max(1, S.speed * 0.2), dt)) { scene.ph = "trumpet"; scene.t0 = scene.t; A.mode = "hold"; A.ang = Math.PI; }
+        if (onRope) A.ang += Math.sin(now * 0.005) * 0.12;
+      } else if (scene.ph === "trumpet") {
+        // the elephant lifts its trunk and trumpets
+        A.poleTilt = Math.sin(now * 0.003) * 0.1;
+        ele.trunk = -2.5 * ease(clamp01(T / 0.6));
+        scene.toot = T > 0.5 && T < 2.1 ? T - 0.5 : 0;
+        if (T > 2.4) { scene.ph = "lift"; scene.t0 = scene.t; tent.v = 0; }
+      } else if (scene.ph === "lift") {
+        // the big top rises like a hot-air balloon and drifts away with the wind
+        ele.trunk = -2.5 * (1 - ease(clamp01(T / 1.2)));
+        tent.v += size * (0.03 + 0.08 * T) * dt; tent.lift += tent.v * dt;
+        tent.dx += size * (0.03 + level * 0.3) * dt * clamp01(T);
+        tent.tilt = 0.05 * Math.sin(T * 1.8);
+        if (T < 1.5 && Math.random() < dt * 10) addPuff(tent.ox + rnd(-1, 1) * tent.scale * 0.3, groundY - 4, rnd(-0.3, 0.3) * size, 0, size * rnd(0.02, 0.04));
+        if (tent.oy < -tent.scale * 0.3) {
+          for (const q of tentSlots) if (q.ant) { q.ant.gone = true; q.ant = null; }
+          knockDown(ants.filter(a => a.slot && (a.slot.obj === rope || a.slot.obj === ele)), now);
+          ants.push(newAnt({ state: "fall", gx: A.x, gh: groundY - A.y, vx: size * 0.1, vy: size * 0.2, va: 6, k: 1, fast: 3 }));
+          scene.actor = null; scene.ph = "end"; scene.t0 = scene.t;
+        }
+      } else if (scene.ph === "end") return T > 1.2;
+      return false;
+    },
+    drawBack(dt, now) {
+      // pennant garlands from the top of the tent: one to the rope pole, one down to the ground
+      if (share(tent) < 0.9 || tent.lift > 2) return;
+      const apex = bend(tent, 0, 0.93, now), pole = bend(rope, -ROPE_X, ROPE_H + 0.01, now), foot = [Math.max(leftEdge + 8, tent.ox - tent.scale * 0.62), groundY];
+      const cols = ["#d33a2c", "#f2c230", "#2f7fd1"], lines = [[foot[0], foot[1], size * 0.04]];
+      if (share(rope) > 0.9) lines.push([pole.x, pole.y, size * 0.05]);
+      for (const [ex, ey, sag] of lines) {
+        const n = 11, pts = [];
+        for (let i = 0; i <= n; i++) { const u = i / n; pts.push([lerp(apex.x, ex, u), lerp(apex.y, ey, u) + Math.sin(Math.PI * u) * sag + Math.sin(now * 0.003 + i) * level * L * 0.3]); }
+        ctx.strokeStyle = "#555"; ctx.lineWidth = 1.2; ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke();
+        for (let i = 0; i < n; i++) {
+          const A = pts[i], B = pts[i + 1], mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
+          ctx.fillStyle = cols[i % 3];
+          ctx.beginPath(); ctx.moveTo(A[0] + (B[0] - A[0]) * 0.15, A[1] + (B[1] - A[1]) * 0.15); ctx.lineTo(A[0] + (B[0] - A[0]) * 0.85, A[1] + (B[1] - A[1]) * 0.85);
+          ctx.lineTo(mx + Math.sin(now * 0.004 + i) * level * L * 0.4, my + L * 0.55); ctx.closePath(); ctx.fill();
+        }
+      }
+      ctx.fillStyle = "#000"; ctx.strokeStyle = "#000";
+    },
+    drawFront(dt, now) {
+      if (tent.lift > 2) {
+        // basket under the rising tent
+        const bx = tent.ox, by = tent.oy, s = tent.scale;
+        ctx.lineWidth = Math.max(1, L * 0.05);
+        const k = clamp01(tent.lift / (s * 0.2));
+        ctx.beginPath(); ctx.moveTo(bx - s * 0.36, by - s * 0.38); ctx.lineTo(bx - s * 0.09, by + s * 0.06 * k); ctx.moveTo(bx + s * 0.36, by - s * 0.38); ctx.lineTo(bx + s * 0.09, by + s * 0.06 * k); ctx.stroke();
+        ctx.fillRect(bx - s * 0.1, by + s * 0.06 * k, s * 0.2, s * 0.1);
+      }
+      if (scene.toot > 0) {
+        const tip = trunkTip(now);
+        ctx.lineWidth = L * 0.08;
+        for (let k = 0; k < 3; k++) {
+          const ph = (scene.toot * 1.6 + k / 3) % 1;
+          ctx.globalAlpha = 1 - ph;
+          ctx.beginPath(); ctx.arc(tip.x, tip.y, L * (0.5 + ph * 2.6), -2.7, -1.3); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+    },
+  };
+
+  // ---------- scene 5: Wintermärchen ----------
+  SCENES.winter = {
+    key: "winter", name: "Wintermärchen", objs: [house, snowman, sled], rows: [house, snowman, sled], wind: [house, snowman, sled], finale: "Rodeln", finaleSec: 20,
+    terrain: hillHeight,
+    layout() {
+      house.ox = Math.max(leftEdge + size * 0.21, cx - size * 0.46); house.oy = groundAt(house.ox);
+      if (!sled.ride) { sled.ox = Math.min(house.ox + size * 0.38, cx - size * 0.1); sled.oy = groundAt(sled.ox); sled.tilt = 0; }
+      snowman.ox = Math.min(W - size * 0.2, cx + size * 0.47); snowman.oy = groundY;
+    },
+    reset() { sled.ride = false; sled.v = 0; sled.tilt = 0; },
+    ambient(dt, now) {
+      if (cur !== SCENES.winter) return;
+      let n = 0;
+      for (const b of bits) if (b.kind === "snow" && !b.burst) n++;
+      const want = 35 + Math.round(level * 70);
+      for (let k = 0; n < want && k < 3; k++, n++) addBit("snow", rnd(-W * 0.2, W), Math.random() < 0.25 ? rnd(0, groundY * 0.8) : rnd(-40, -5), 0, size * 0.04, 60);
+      if (share(house) > 0.95 && scene.stage !== "clear") {
+        scene.chim = (scene.chim || 0) - dt;
+        if (scene.chim <= 0) { scene.chim = 0.3; const c = bend(house, CHIMNEY[0], CHIMNEY[1], now); addPuff(c.x, c.y - 4, size * 0.01, -size * 0.04, size * rnd(0.015, 0.03)); }
+      }
+    },
+    start(now) {
+      const d = bend(house, 0.15, 0, now);
+      scene.actor = makeActor("scarf", d.x, d.y - L * 0.3); scene.actor.ang = 0; scene.ph = "board";
+    },
+    run(dt, now) {
+      const A = scene.actor, T = scene.t - scene.t0;
+      if (scene.ph === "board") {
+        // an ant with a red scarf comes out of the house and sits on the sled
+        const door = bend(house, 0.15, 0, now), back = bend(sled, -0.44, 0, now), seat = bend(sled, -0.1, 0.27, now);
+        if (followPath(A, [[door.x, door.y - L * 0.3], [back.x - L * 0.5, back.y - L * 0.3], [seat.x, seat.y - L * 0.3]], L * 3.5 * Math.max(1, S.speed * 0.2), dt)) {
+          scene.ph = "push"; scene.t0 = scene.t; A.mode = "hold"; A.ang = 0;
+        }
+      } else if (scene.ph === "push") {
+        A.a.gait += dt * 20; A.mode = "walk";
+        const seat = bend(sled, -0.1, 0.27, now); A.x = seat.x; A.y = seat.y - L * 0.3;
+        if (T > 0.7) { scene.ph = "ride"; scene.t0 = scene.t; sled.ride = true; sled.v = size * 0.06; }
+      } else if (scene.ph === "ride") {
+        // down the hill, faster and faster, straight into the snowman
+        const sl = (terr(sled.ox + 3) - terr(sled.ox - 3)) / 6;
+        sled.v += size * (0.06 - sl * 2.4) * dt;
+        sled.ox += sled.v * dt; sled.oy = groundAt(sled.ox); sled.tilt = Math.atan(-sl) * 0.9;
+        const seat = bend(sled, -0.1, 0.27, now); A.x = seat.x; A.y = seat.y - L * 0.3; A.ang = -sled.tilt; A.mode = "hold";
+        if (Math.random() < dt * 40) addBit("snow", sled.ox - sled.scale * 0.4, sled.oy - 3, -rnd(0.05, 0.25) * size, -rnd(0.05, 0.2) * size, 1.2, true);
+        if (sled.ox + sled.scale * 0.46 >= snowman.ox - snowman.scale * 0.14) {
+          const hit = bend(snowman, 0, 0.3, now);
+          knockDown(ants.filter(a => a.slot && cur.objs.includes(a.slot.obj)), now, { x: hit.x - size * 0.1, y: hit.y + size * 0.05 });
+          for (let k = 0; k < 110; k++) {
+            const an = rnd(-Math.PI * 0.95, -Math.PI * 0.05), v = rnd(0.15, 0.9) * size;
+            addBit("snow", hit.x + rnd(-1, 1) * L * 2, hit.y + rnd(-1, 1) * L * 3, Math.cos(an) * v + size * 0.15, Math.sin(an) * v, rnd(2.5, 4.5), true);
+          }
+          ants.push(newAnt({ state: "fall", gx: A.x, gh: groundY - A.y, vx: size * 0.5, vy: size * 0.6, va: 14, k: 1, fast: 3 }));
+          scene.actor = null; sled.v = 0; scene.ph = "end"; scene.t0 = scene.t;
+        }
+      } else if (scene.ph === "end") return T > 2;
+      return false;
+    },
+    drawBack(dt, now) {
+      // the snowy hill
+      const { xb } = HILL();
+      ctx.beginPath(); ctx.moveTo(-10, groundY + 2);
+      for (let x = -10; x <= xb + 6; x += 6) ctx.lineTo(x, groundAt(x));
+      ctx.lineTo(xb + 6, groundY + 2); ctx.closePath();
+      ctx.fillStyle = "#f0f4f8"; ctx.fill();
+      ctx.strokeStyle = "#b9c4cf"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = -10; x <= xb + 6; x += 6) { if (x === -10) ctx.moveTo(x, groundAt(x)); else ctx.lineTo(x, groundAt(x)); }
+      ctx.stroke();
+      ctx.fillStyle = "#000"; ctx.strokeStyle = "#000";
+    },
+  };
+  SCENES.rocket.drawFront = (dt, now) => { drawLaunch(dt, now); drawAstro(now); };
+  const SCENE_LIST = [SCENES.park, SCENES.rocket, SCENES.pirate, SCENES.circus, SCENES.winter];
+  for (const id of ["sceneSel", "introScene"]) {
+    const el = $(id); el.textContent = "";
+    for (const sc of SCENE_LIST) { const op = document.createElement("option"); op.value = sc.key; op.textContent = sc.name; el.appendChild(op); }
+  }
   OBJS.forEach(o => o.slots.forEach(s => s.obj = o));
   $("totalOut").textContent = treeSlots.length;
 
@@ -566,6 +1181,10 @@ details .row + .row { margin-top: 10px; }
     for (const o of [str, ext, kite]) { o.ox = cx; o.oy = groundY; }
     if (!scene.ballFlying) { ball.ox = ballHomeX(); ball.oy = groundY; }
     if (scene.stage === "build" || scene.stage === "clear" || scene.stage === "release") human.ox = humanHomeX();
+    rocket.ox = cx + size * 0.06 + rocket.shake; rocket.oy = groundY - rocket.lift;
+    tower.ox = cx + size * 0.06 - size * (ROCKET_BW * ROCKET_FRAC + ARM_END * TOWER_FRAC); tower.oy = groundY;   // arms reach the rocket
+    dish.ox = Math.min(W - size * DISH_FRAC * 0.45, cx + size * 0.6); dish.oy = groundY;
+    for (const sc of SCENE_LIST) if (sc.layout) sc.layout();
     if (!dog.run) dog.ox = cx + size * 0.18;
     dog.oy = groundY;
     human.oy = groundY;
@@ -590,7 +1209,7 @@ details .row + .row { margin-top: 10px; }
   }
   function bend(o, x, y, now) {
     const h = clamp01(y);
-    const a = thAt(now - 300 * h) * Math.pow(h, 0.6) * o.swayK;
+    const a = thAt(now - 300 * h) * Math.pow(h, 0.6) * o.swayK + (o.tilt || 0);
     const ca = Math.cos(a), sa = Math.sin(a);
     return { x: o.ox + (x * ca + y * sa) * o.scale, y: o.oy - (-x * sa + y * ca) * o.scale, a };
   }
@@ -664,7 +1283,28 @@ details .row + .row { margin-top: 10px; }
     for (const s of strSlots.concat(extSlots)) if (!s.ant) { s.cx = Hd[0]; s.cy = Hd[1]; s.rot = 0; }
     for (const s of kiteSlots) s.link = !s.parent && n ? chain[n - 1] : null;
   }
+  // ants for the string and the kite climb up the human: foot, knee, hip, shoulder, elbow, then the hand
+  const humanPt = (bone, end) => () => {
+    const b = humanBones(human.pose)[bone][end];
+    return [(human.ox + b[0] * human.scale - cx) / size, (human.oy - b[1] * human.scale - groundY) / -size];
+  };
+  const ROUTE = [["shinB", 1], ["shinB", 0], ["thighB", 0], ["torso", 1], ["uarmA", 1]].map(([b, e]) => {
+    const f = humanPt(b, e);
+    return { ant: true, get cx() { return f()[0]; }, get cy() { return f()[1]; } };
+  });
   function updateSlots(now) {
+    if (cur.pose) cur.pose(now);
+    const ca = Math.cos(tower.arm), sa = Math.sin(tower.arm);
+    for (const s of towerSlots) {
+      if (s.arm < 0) continue;
+      const px = TOWER_LX, py = TOWER_ARMS[s.arm], dx = s.x - px, dy = s.y - py;
+      s.cx = px + dx * ca - dy * sa; s.cy = py + dx * sa + dy * ca; s.rot = tower.arm;
+    }
+    const cd = Math.cos(dish.ang), sd = Math.sin(dish.ang);
+    for (const s of dishSlots) {
+      if (!s.d) continue;
+      s.cx = DISH_P[0] + s.lx * cd - s.ly * sd; s.cy = DISH_P[1] + s.lx * sd + s.ly * cd; s.rot = dish.ang - DISH_A0;
+    }
     const cb = Math.cos(ball.spin), sb = Math.sin(ball.spin);
     for (const s of ballSlots) {
       const dx = s.x, dy = s.y - 0.5;
@@ -690,16 +1330,40 @@ details .row + .row { margin-top: 10px; }
 
   // ---------- scene state ----------
   const scene = { stage: "intro", t: 0, clock: 0, ballFlying: false, walkP: 0, flight: null };
+  const puffs = [];
+  const bits = [];   // dirt, gold sparkles, snowflakes
 
   // ---------- timeline (minutes): [start, end] per object ----------
-  const TL_DEFAULT = { tree: [0, 16], fir: [10, 22], lamp: [17, 24], ball: [24, 27], human: [27, 34], dog: [30, 36], str: [34, 36], kite: [36, 40], ext: [40, 47] };
+  const TL_DEFAULT = { tree: [0, 16], fir: [10, 22], lamp: [17, 24], ball: [24, 27], human: [27, 34], dog: [30, 36], str: [34, 36], kite: [36, 40], ext: [40, 47],
+                       tower: [0, 16], rocket: [10, 34], dish: [30, 42],
+                       light: [0, 16], island: [8, 20], ship: [16, 40],
+                       tent: [0, 18], rope: [12, 26], ele: [22, 40],
+                       house: [0, 16], snowman: [10, 30], sled: [28, 36] };
   const TL_MAX = 90;
   let TL = JSON.parse(JSON.stringify(TL_DEFAULT));
   try {
     const saved = JSON.parse(localStorage.getItem("laermeisen-timeline") || "null");
-    if (saved && Object.keys(TL_DEFAULT).every(k => Array.isArray(saved[k]) && saved[k].length === 2)) TL = saved;
+    if (saved) for (const k in TL_DEFAULT) if (Array.isArray(saved[k]) && saved[k].length === 2) TL[k] = saved[k];
   } catch (e) {}
-  const tlEnd = () => Math.max(...Object.values(TL).map(v => v[1]));
+  const tlEnd = (sc = cur, tl = TL) => Math.max(...sc.objs.map(o => tl[o.key][1]));
+  // real duration of one round in seconds with the current settings (timeline, t, time-lapse), finale included
+  function estimateRound(sc = cur, tl = TL) {
+    const end = tlEnd(sc, tl) * 60;
+    let real = 0, rate = 1;
+    for (let c = 0; c < end; c += 5) {
+      if (S.tFix !== null) {
+        const act = sc.objs.filter(o => c >= tl[o.key][0] * 60 && c < tl[o.key][1] * 60);
+        if (act.length) rate = Math.min(80, act.reduce((n, o) => n + (tl[o.key][1] - tl[o.key][0]) * 60 / o.slots.length, 0) / act.length / Math.max(S.tFix, 0.0125));
+      }
+      real += Math.min(5, end - c) / rate;
+    }
+    return real / S.speed + sc.finaleSec;
+  }
+  function fmtDur(sec) {
+    if (sec >= 600) return "ca. " + Math.round(sec / 60) + " min";
+    const m = Math.floor(sec / 60), r = Math.round(sec - m * 60);
+    return "ca. " + (m ? m + " min " : "") + r + " s";
+  }
   let lastRate = 1;
   // how fast the timeline runs: 1 normally, or so that the ant interval equals the typed t
   function timeRate() {
@@ -713,6 +1377,10 @@ details .row + .row { margin-top: 10px; }
   function resetSchedule() {
     scene.clock = 0; scene.hold = 0; kiteState.p = 0; kiteState.fly = null;
     dog.done = false; dog.run = null; dog.b = 0; dog.p = 0;
+    scene.astro = null; scene.actor = null; scene.ph = null; scene.chest = 0; scene.chestOpen = 0; scene.cannon = 0; scene.ball = null; scene.toot = 0; scene.flash = 0;
+    if (typeof bits !== "undefined") bits.length = 0;
+    for (const sc of SCENE_LIST) if (sc.reset) sc.reset();
+    tower.arm = 0; rocket.lift = 0; rocket.v = 0; rocket.shake = 0; dish.ang = DISH_A0; scene.blast = false; puffs.length = 0;
     OBJS.forEach(o => { o.spawnAcc = 1e9; o.announced = false; });
   }
   resetSchedule();
@@ -722,7 +1390,7 @@ details .row + .row { margin-top: 10px; }
   function activeTargets() {
     if (scene.stage !== "build") return [];
     const dep = { str: () => isComplete(human), kite: () => isComplete(str), ext: () => isComplete(kite) };
-    return OBJS.filter(o => scene.clock >= TL[o.key][0] * 60 && !isComplete(o) && (!dep[o.key] || dep[o.key]()));
+    return cur.objs.filter(o => scene.clock >= TL[o.key][0] * 60 && !isComplete(o) && (!dep[o.key] || dep[o.key]()));
   }
 
   // ---------- ants ----------
@@ -746,7 +1414,7 @@ details .row + .row { margin-top: 10px; }
     for (const s of o.slots) if (slotReady(s)) { s.reserved = true; a.slot = s; break; }
     if (!a.slot) return false;
     a.root = a.slot; while (a.root.parent) a.root = a.root.parent;
-    if (o === kite) { const lc = lineChain(); if (lc.length) a.root = lc[0]; }
+    if (o === kite || LINE.includes(o)) a.root = ROUTE[0];   // walk to the human's foot
     a.jit = rnd(-0.3, 0.3) * L;
     return true;
   }
@@ -758,17 +1426,18 @@ details .row + .row { margin-top: 10px; }
   }
   function startClimb(a) {
     const o = a.slot.obj;
-    if (a.slot.parent && !a.slot.parent.ant && a.slot.parent.reserved && !a.slot.ant && activeTargets().includes(o)) { a.pauseT = 0.15; return; }   // wait at the foot until the ant below is in place
+    if (a.slot.parent && !a.slot.parent.ant && a.slot.parent.reserved && !a.slot.ant && activeTargets().includes(o)) { a.pauseT = rnd(0.2, 0.6); a.jit = rnd(-1.8, 1.8) * L; return; }   // mill around at the foot until the ant below is in place
     if (a.slot.ant || (a.slot.parent && !a.slot.parent.ant) || !activeTargets().includes(o)) { if (!pickTarget(a)) a.state = "leave"; return; }
     const chain = [];
     for (let s = a.slot; s; s = s.parent) chain.unshift(s);
-    a.path = (o === kite ? lineChain() : []).concat(chain);   // kite ants climb up the string
-    a.nx = (a.gx - o.ox) / o.scale; a.ny = -(groundY - o.oy) / o.scale;
+    // string and kite ants climb up the human to the hand, kite ants then along the string
+    a.path = (o === kite || LINE.includes(o) ? ROUTE.slice() : []).concat(o === kite ? lineChain() : [], chain);
+    a.nx = (a.gx - o.ox) / o.scale; a.ny = -(groundAt(a.gx) - o.oy) / o.scale;
     a.state = "climb";
   }
   function antScreen(a, now) {
     if (a.state === "placed" || a.state === "climb") return bend(a.slot.obj, a.nx, a.ny, now);
-    return { x: a.gx, y: groundY - a.gh, a: 0 };
+    return { x: a.gx, y: (a.state === "fall" ? groundY : groundAt(a.gx)) - a.gh, a: 0 };
   }
   function knockDown(list, now, burst) {
     for (const a of list) {
@@ -843,7 +1512,7 @@ details .row + .row { margin-top: 10px; }
   function windDrop(now, blow) {
     let best = null;
     for (let k = 0; k < 14; k++) {
-      const o = WIND_OBJS[Math.floor(Math.random() * WIND_OBJS.length)];
+      const o = cur.wind[Math.floor(Math.random() * cur.wind.length)];
       if (o.run) continue;
       const sl = o.slots[Math.floor(Math.random() * o.slots.length)];
       if (!sl.ant || sl.ant.state !== "placed" || sl.kids.some(q => q.ant)) continue;
@@ -856,7 +1525,47 @@ details .row + .row { margin-top: 10px; }
     if (blow) { a.vx = L * rnd(22, 38); a.vy = L * rnd(3, 9); a.blown = true; a.va = rnd(-14, 14); }
     else a.vx = L * rnd(1, 5) * (0.5 + level);
   }
+  function addPuff(x, y, vx, vy, r) {
+    puffs.push({ x, y, vx, vy, r, gr: rnd(0.3, 0.7) * r, life: 0, max: rnd(1.2, 2.4) });
+  }
+  function smoke(dt, amt) {
+    const n = amt * dt * 16;
+    for (let i = 0; i < n || (i === 0 && Math.random() < n); i++) {
+      const lifted = rocket.lift > size * 0.05;
+      const x = rocket.ox + rnd(-1, 1) * size * 0.04, y = lifted ? rocket.oy : groundY - 4;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      if (lifted) addPuff(x, y, rnd(-0.06, 0.06) * size, rnd(0.03, 0.12) * size, size * rnd(0.02, 0.04));
+      else addPuff(x, y, side * rnd(0.15, 0.55) * size, -rnd(0, 0.05) * size, size * rnd(0.025, 0.05));
+    }
+  }
+  function astroPath(now) {
+    const tp = (x, y) => { const b = bend(tower, x, y, now); return [b.x, b.y]; };
+    const ay = TOWER_ARMS[1] + 0.035, lx = TOWER_LX + 0.045;
+    const port = bend(rocket, 0, PORT_Y - 0.02, now);
+    return [[-30, groundY - L * 0.3], [tower.ox + lx * tower.scale, groundY - L * 0.3], tp(lx, ay), tp(ARM_END - 0.02, ay), [port.x, port.y]];
+  }
+  function drawAstro(now) {
+    const A = scene.astro;
+    if (!A || (cur !== SCENES.rocket) || scene.stage === "clear" || scene.stage === "build") return;
+    let x = A.x, y = A.y, ang = A.ang, mode = "walk";
+    if (A.seated) { const p = bend(rocket, 0, PORT_Y - 0.02, now); x = p.x; y = p.y; ang = 0; mode = "hold"; }
+    const flip = Math.cos(ang) >= 0 ? 1 : -1;
+    if (A.seated) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y - L * 0.02, rocket.scale * PORT_R * 0.98, 0, TAU); ctx.fill(); ctx.fillStyle = "#000"; }
+    drawAnt(A.a, x, y, ang, flip, mode, [null, null, null], now, 1);
+    // round glass helmet around the head
+    const hx = 0.24 * L, hy = -0.05 * L * flip, c = Math.cos(ang), sn = Math.sin(ang);
+    ctx.lineWidth = Math.max(1, L * 0.04);
+    ctx.beginPath(); ctx.arc(x + hx * c + hy * sn, y - hx * sn + hy * c, L * 0.15, 0, TAU); ctx.stroke();
+  }
+  function aimDish(dt, k) {
+    const px = dish.ox + DISH_P[0] * dish.scale, py = dish.oy - DISH_P[1] * dish.scale;
+    const nx = rocket.ox, ny = rocket.oy - rocket.scale * 0.9;
+    const a = Math.max(0.05, Math.min(1.2, Math.atan2(-(nx - px), py - ny)));
+    dish.ang += (a - dish.ang) * Math.min(1, dt * k);
+  }
   function startSequence(now) {
+    if (cur.start) { scene.stage = "finale"; scene.t = 0; scene.t0 = 0; cur.start(now); return; }
+    if (cur === SCENES.rocket) { scene.stage = "board"; scene.t = 0; scene.astro = { u: 0, a: newAnt({ pace: 1 }), x: -30, y: groundY, ang: 0 }; return; }
     scene.stage = "release"; scene.t = 0; scene.walkP = 0;
     kiteState.fly = { vx: 0.5 + level, vy: 0.25, spin: rnd(-1.5, -0.6) };   // snap!
     knockDown(ants.filter(a => a.slot && LINE.includes(a.slot.obj)), now);
@@ -864,8 +1573,48 @@ details .row + .row { margin-top: 10px; }
   }
   function runSequence(dt, now) {
     scene.t += dt;
+    if (scene.stage === "finale") {
+      if (cur.run(dt, now)) { ants.forEach(a => a.fast = 3); scene.stage = "clear"; scene.t = 0; }
+      return;
+    }
     const hs = human.scale, bs = ball.scale;
-    if (scene.stage === "release") {
+    if (scene.stage === "board") {
+      // one ant with a space helmet walks in, climbs the tower, crosses the upper arm and climbs into the porthole
+      const A = scene.astro, pts = astroPath(now);
+      let lenTot = 0; const seg = [];
+      for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); lenTot += l; }
+      A.u += L * 5 * Math.max(1, S.speed * 0.3) * dt;
+      let d = Math.min(A.u, lenTot), i = 0;
+      while (i < seg.length - 1 && d > seg[i]) { d -= seg[i]; i++; }
+      const q = seg[i] ? d / seg[i] : 1, P = pts[i], Q = pts[i + 1];
+      A.x = lerp(P[0], Q[0], q); A.y = lerp(P[1], Q[1], q);
+      A.ang = angLerp(A.ang, Math.atan2(-(Q[1] - P[1]), Q[0] - P[0]), Math.min(1, dt * 10));
+      A.a.gait += dt * 16;
+      if (A.u >= lenTot) { A.seated = true; scene.stage = "countdown"; scene.t = 0; }
+    } else if (scene.stage === "countdown") {
+      // the tower arms swing away, the dish turns to the rocket, first smoke, the rocket starts to tremble
+      tower.arm = 1.35 * ease(clamp01(scene.t / 1.8));
+      aimDish(dt, 2.5);
+      if (scene.t > 1.5) smoke(dt, (scene.t - 1.5) * 0.7);
+      rocket.shake = scene.t > 2.1 ? Math.sin(now * 0.09) * L * 0.06 * (scene.t - 2.1) : 0;
+      if (scene.t > 3.3) { scene.stage = "liftoff"; scene.t = 0; rocket.v = 0; }
+    } else if (scene.stage === "liftoff") {
+      rocket.v += size * (0.06 + scene.t * 0.45) * dt;
+      rocket.lift += rocket.v * dt;
+      rocket.shake = Math.sin(now * 0.11) * L * 0.07 * Math.max(0, 1 - rocket.lift / size);
+      smoke(dt, 1.5);
+      aimDish(dt, 4);
+      if (!scene.blast && scene.t > 0.3) {
+        // the blast blows the tower and the dish apart
+        scene.blast = true;
+        knockDown(ants.filter(a => a.slot && (a.slot.obj === tower || a.slot.obj === dish)), now, { x: rocket.ox, y: groundY + size * 0.08 });
+      }
+      if (rocket.oy < -30) {
+        for (const q of rocketSlots) if (q.ant) { q.ant.gone = true; q.ant = null; }
+        ants.forEach(a => a.fast = 3);
+        scene.stage = "clear"; scene.t = 0;
+      }
+    } else if (scene.stage === "release") {
       human.pose = lerpPose(POSE_REST, POSE_HOLD, ease(clamp01(1 - scene.t / 0.7)));
       if (scene.t > 1.0 && kiteSlots.every(q => !q.ant)) { scene.stage = "walk"; scene.t = 0; scene.walkP = 0; say("Jetzt holt der Mensch den Ball.", now, 2500); }
     } else if (scene.stage === "walk") {
@@ -934,9 +1683,12 @@ details .row + .row { margin-top: 10px; }
         scene.stage = "clear"; scene.t = 0;
       }
     } else if (scene.stage === "clear") {
-      if (!ants.length) {
+      if (!ants.length && scene.t > 1.5) {
         world.target = world.z = 1; ball.zoom = 1; ball.spin = 0; scene.ballFlying = false;
-        human.pose = POSE_REST; resetSchedule();
+        human.pose = POSE_REST;
+        cur = SCENE_LIST[(SCENE_LIST.indexOf(cur) + 1) % SCENE_LIST.length];   // the scenes take turns
+        $("sceneSel").value = cur.key;
+        resetSchedule();
         scene.stage = "build";
         say("Neue Runde: Die Ameisen bauen wieder einen Baum.", now, 3000);
       }
@@ -1025,9 +1777,11 @@ details .row + .row { margin-top: 10px; }
   $("restartBtn").addEventListener("click", () => {
     ants = []; OBJS.forEach(o => o.slots.forEach(s => { s.ant = null; s.reserved = false; }));
     world.z = world.target = 1; ball.zoom = 1; ball.spin = 0; human.pose = POSE_REST;
+    cur = SCENES[$("sceneSel").value] || SCENES.park;
     scene.stage = "build"; scene.ballFlying = false; resetSchedule();
     crashes = 0; $("crashOut").textContent = "0"; message = null;
   });
+  $("sceneSel").addEventListener("change", () => { if (intro.hidden) $("restartBtn").click(); });
   $("fsBtn").addEventListener("click", () => {
     try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
   });
@@ -1053,6 +1807,8 @@ details .row + .row { margin-top: 10px; }
     if ($("introFs").checked) { try { document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} }
     intro.hidden = true;
     setPanel(!$("introHide").checked);
+    cur = SCENES[$("introScene").value] || SCENES.park;
+    $("sceneSel").value = cur.key;
     scene.stage = "build"; resetSchedule();
     say("Psst! Die ersten Ameisen kommen.", performance.now(), 3000);
   }
@@ -1076,19 +1832,24 @@ details .row + .row { margin-top: 10px; }
       axis.appendChild(sp);
     }
     tlGrid.appendChild(axis);
-    for (const o of [tree, fir, lamp, ball, human, dog, str, kite, ext]) {
+    for (const sc of SCENE_LIST) {
+    const head = document.createElement("div"); head.className = "tl-scene"; head.textContent = sc.name;
+    const hs = document.createElement("small"); hs.id = "tlScene-" + sc.key; head.appendChild(hs);
+    tlGrid.appendChild(head);
+    for (const o of sc.rows) {
       const name = document.createElement("div"); name.className = "tl-name";
       name.textContent = o.name;
       const small = document.createElement("small"); small.id = "tlInfo-" + o.key; name.appendChild(small);
       const track = document.createElement("div"); track.className = "tl-track";
       for (let m = 10; m < TL_MAX; m += 10) { const t = document.createElement("div"); t.className = "tl-tick"; t.style.left = pct(m); track.appendChild(t); }
-      const now = document.createElement("div"); now.className = "tl-now"; now.dataset.now = "1"; track.appendChild(now);
+      const now = document.createElement("div"); now.className = "tl-now"; now.dataset.now = sc.key; track.appendChild(now);
       const bar = document.createElement("div"); bar.className = "tl-bar"; bar.tabIndex = 0;
       bar.setAttribute("role", "slider"); bar.setAttribute("aria-label", o.name + ": Start und Dauer");
       bar.dataset.key = o.key;
       track.appendChild(bar);
       tlGrid.appendChild(name); tlGrid.appendChild(track);
       attachDrag(bar, track, o);
+    }
     }
     updateBars();
   }
@@ -1102,12 +1863,17 @@ details .row + .row { margin-top: 10px; }
       const iv = (b - a) * 60 / o.slots.length;
       $("tlInfo-" + o.key).textContent = o.slots.length + " Ameisen, alle " + fmt(iv) + " s";
     }
-    const end = Math.max(...Object.values(draft).map(v => v[1]));
-    $("tlInfo").textContent = "Alles fertig nach " + fmtMin(end) + " Minuten, danach kommt der Schuss.";
+    const parts = [];
+    for (const sc of SCENE_LIST) {
+      const d = fmtDur(estimateRound(sc, draft));
+      $("tlScene-" + sc.key).textContent = "fertig nach " + fmtMin(tlEnd(sc, draft)) + " min, ganze Runde " + d;
+      parts.push(sc.name + ": " + d);
+    }
+    $("tlInfo").textContent = "Eine Runde dauert mit den aktuellen Einstellungen " + parts.join(", ") + ".";
   }
   function drawNow() {
     const m = scene.stage === "build" ? scene.clock / 60 : tlEnd();
-    tlGrid.querySelectorAll("[data-now]").forEach(el => el.style.left = pct(Math.min(TL_MAX, m)));
+    tlGrid.querySelectorAll("[data-now]").forEach(el => { el.style.left = pct(Math.min(TL_MAX, m)); el.style.display = el.dataset.now === cur.key ? "" : "none"; });
   }
   const snap = (m) => Math.round(m * 2) / 2;
   function setRange(o, a, b, mode) {
@@ -1255,6 +2021,39 @@ details .row + .row { margin-top: 10px; }
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
+  function drawLaunch(dt, now) {
+    const st = scene.stage;
+    if (st === "liftoff" || (st === "countdown" && scene.t > 2.4)) {
+      // flame under the nozzle
+      const grow = st === "liftoff" ? Math.min(1, 0.5 + scene.t) : (scene.t - 2.4) / 0.9 * 0.5;
+      const fx = rocket.ox, fy = rocket.oy - rocket.scale * 0.02, w = rocket.scale * 0.085;
+      const len = rocket.scale * (0.16 + 0.3 * grow) * (0.85 + 0.15 * Math.sin(now * 0.05) + 0.1 * Math.sin(now * 0.13));
+      for (const [k, col] of [[1, "#f08a24"], [0.55, "#ffd34d"]]) {
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(fx - w * k, fy);
+        ctx.quadraticCurveTo(fx - w * k * 0.9, fy + len * k * 0.55, fx, fy + len * k);
+        ctx.quadraticCurveTo(fx + w * k * 0.9, fy + len * k * 0.55, fx + w * k, fy);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+  function drawPuffs(dt) {
+    // smoke puffs: spread along the ground, grow and fade, drift with the wind
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const p = puffs[i];
+      p.life += dt;
+      if (p.life > p.max) { puffs.splice(i, 1); continue; }
+      const damp = Math.exp(-dt * 1.6);
+      p.vx = p.vx * damp + size * level * 0.3 * dt; p.vy *= damp;
+      p.x += p.vx * dt; p.y = Math.min(groundY - p.r * 0.4, p.y + p.vy * dt - size * 0.02 * dt);
+      p.r += p.gr * dt;
+      const a = 0.26 * (1 - p.life / p.max);
+      ctx.fillStyle = "rgba(150,155,160," + a.toFixed(3) + ")";
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = "#000";
+  }
+
   const streaks = [];
   function drawWind(dt) {
     const want = Math.round(level * 70);
@@ -1278,7 +2077,7 @@ details .row + .row { margin-top: 10px; }
 
   // ---------- main loop ----------
   let last = performance.now();
-  let aboveTime = 0, didPart = false, didCrash = false;
+  let aboveTime = 0, didPart = false, didCrash = false, durAcc = 0;
   const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return a + d * k; };
 
   function frame(now) {
@@ -1319,7 +2118,7 @@ details .row + .row { margin-top: 10px; }
         const due = clamp01((scene.clock - ta * 60) / ((tb - ta) * 60)) * o.slots.length;
         return o.slots.filter(sl => sl.ant).length < due - Math.max(3, o.slots.length * 0.1);
       });
-      scene.clock += lag ? 0 : sdt * tRate;
+      scene.clock = Math.min(tlEnd() * 60, scene.clock + (lag ? 0 : sdt * tRate));
       const WORDS = { tree: "Jetzt entsteht ein Baum.", fir: "Jetzt entsteht eine Tanne.", lamp: "Jetzt entsteht eine Laterne.", ball: "Jetzt entsteht ein Ball.", human: "Jetzt entsteht ein Mensch.", str: "Der Mensch bekommt eine Schnur in die Hand.", kite: "An der Schnur entsteht ein Drachen.", ext: "Die Schnur wird länger und länger, der Drachen steigt …" };
       for (const o of OBJS) if (!o.announced && scene.clock >= TL[o.key][0] * 60) {
         o.announced = true;
@@ -1327,7 +2126,8 @@ details .row + .row { margin-top: 10px; }
       }
       // step back as soon as the ball or the human starts
       const fg = Math.min(TL.ball[0], TL.human[0]) * 60;
-      world.target = scene.clock >= fg ? ZOOM_BACK : 1;
+      world.target = cur === SCENES.park && scene.clock >= fg ? ZOOM_BACK : 1;
+      if (cur === SCENES.rocket) dish.ang = DISH_A0 + 0.22 * Math.sin(now * 0.0005);   // the dish scans the sky
       // the finished dog stands up and runs off to the right
       if (!dog.run && !dog.done && dogSlots.every(q => q.ant)) dog.run = { t: 0 };
       if (dog.run) {
@@ -1344,7 +2144,7 @@ details .row + .row { margin-top: 10px; }
           dog.done = true; dog.run = null; dog.b = 0; dog.p = 0;
         }
       }
-      if (OBJS.every(isComplete)) startSequence(now);
+      if (cur.objs.every(isComplete)) startSequence(now);
     } else if (scene.stage === "intro") {
       // a few ants stroll across the start screen
       introAcc += dt;
@@ -1354,13 +2154,14 @@ details .row + .row { margin-top: 10px; }
         ants.push(newAnt({ state: "leave", gx: side < 0 ? -30 : W + 30, dir: -side, fast: rnd(0.4, 0.8) }));
       }
     } else runSequence(dt, now);
+    if (scene.stage !== "intro" && cur.ambient) cur.ambient(dt, now);
     layout(dt);
     updateSlots(now);
     updateKiteLine(now);
 
     const tgts = activeTargets();
     const target = tgts.length > 0;
-    $("objOut").textContent = scene.stage === "build" ? (tgts.length ? tgts.map(t => t.name).join(" + ") : "Fertig") : "Anstoß";
+    $("objOut").textContent = scene.stage === "build" ? (tgts.length ? tgts.map(t => t.name).join(" + ") : "Fertig") : cur.finale;
     $("countOut").textContent = tgts.length ? tgts.reduce((n, t) => n + t.slots.filter(s => s.ant).length, 0) : "–";
     $("totalOut").textContent = tgts.length ? tgts.reduce((n, t) => n + t.slots.length, 0) : "–";
 
@@ -1381,6 +2182,8 @@ details .row + .row { margin-top: 10px; }
     $("tOut").textContent = shown.length ? shown.map(v => fmt(v) + " s").join(" / ") : "–";
     $("clockOut").textContent = fmt(scene.clock / 60);
     $("endOut").textContent = tlEnd();
+    durAcc -= dt;
+    if (durAcc <= 0) { durAcc = 0.5; $("durOut").textContent = fmtDur(estimateRound()); }
     if (!tlModal.hidden) drawNow();
 
     const scared = Math.max(0, (level - S.thr * 0.6) / (1 - S.thr * 0.6));
@@ -1422,10 +2225,11 @@ details .row + .row { margin-top: 10px; }
       } else if (a.state === "fall") {
         a.vy -= size * (a.blown ? 0.8 : 3.2) * dt; a.gx += a.vx * dt;
         if (a.gx > W + 40 || a.gx < -60) { a.gone = true; continue; } a.gh += a.vy * dt; a.ang += a.va * dt; a.gait += dt * 30;
-        if (a.gh <= 0) {
-          a.gh = 0;
+        const tg = terr(a.gx);
+        if (a.gh <= tg) {
+          a.gh = tg;
           if (Math.abs(a.vy) > size * 0.25) { a.vy = -a.vy * 0.3; a.vx *= 0.5; a.va *= 0.5; }
-          else { a.state = "stunned"; a.until = now + rnd(700, 1800) / a.fast; a.vy = 0; a.ang = Math.random() < 0.5 ? 0 : Math.PI; }
+          else { a.gh = 0; a.state = "stunned"; a.until = now + rnd(700, 1800) / a.fast; a.vy = 0; a.ang = Math.random() < 0.5 ? 0 : Math.PI; }
         }
       } else if (a.state === "stunned") {
         a.gait += dt * 30;
@@ -1445,6 +2249,7 @@ details .row + .row { margin-top: 10px; }
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
     drawWind(dt);
+    if (cur.drawBack) cur.drawBack(dt, now);
     ctx.fillStyle = "#000"; ctx.strokeStyle = "#000"; ctx.lineCap = "round"; ctx.lineJoin = "round";
 
     const shake = scared * L * 0.06;
@@ -1486,15 +2291,20 @@ details .row + .row { margin-top: 10px; }
         flip = Math.cos(ang) >= 0 ? 1 : -1;
       } else {
         k = a.k == null ? 1 : a.k;
-        sx = a.gx; sy = groundY - a.gh - L * 0.3 * k;
+        sx = a.gx; sy = (a.state === "fall" ? groundY : groundAt(a.gx)) - a.gh - L * 0.3 * k;
+        if (a.state === "approach" || a.state === "leave") ang += Math.atan2(terr(a.gx + 3) - terr(a.gx - 3), 6);
         if (a.state === "fall") mode = "flail";
         flip = Math.cos(ang) >= 0 ? 1 : -1;
-        if (a.state === "stunned") { mode = "flail"; flip = -flip; sy = groundY - L * 0.12; }
+        if (a.state === "stunned") { mode = "flail"; flip = -flip; sy = groundAt(a.gx) - L * 0.12; }
         if (a.state === "approach" && a.pauseT > 0) mode = "hold";
       }
       drawAnt(a, sx, sy, ang, flip, mode, [null, null, null], now, k);
     }
 
+    if (cur.drawFront) cur.drawFront(dt, now);
+    drawPuffs(dt);
+    drawBits(dt);
+    if (scene.actor) drawActor(scene.actor, now);
     drawBar(aboveTime);
 
     let msg = message && now < message.until ? message.text : null;
