@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="de" data-pwa="1">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lärmeisen">
+<meta name="theme-color" content="#ffffff">
+<title>Lärmeisen</title>
+<style>
+/* Layout: full-screen white stage, volume bar on the far left, control card floating top right */
+:root {
+  --stage: #ffffff;
+  --ink: #000000;
+  --text: #1d2321;
+  --muted: #6b7471;
+  --line: #dfe3e1;
+  --card: rgba(255,255,255,0.94);
+  --accent: #1f7a4d;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+html, body { height: 100%; margin: 0; background: var(--stage); color: var(--text); font-family: var(--font); overflow: hidden; }
+[hidden] { display: none !important; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: var(--stage); touch-action: none; }
+
+#panel {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  width: min(300px, calc(100vw - 100px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.06);
+}
+#panel h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.01em; }
+.row { display: grid; gap: 4px; }
+.row label { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.row label output { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--accent); }
+.tline { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+.tline input { width: 5.5em; font: inherit; padding: 3px 6px; border: 1px solid var(--muted); border-radius: 6px; background: transparent; color: inherit; }
+.hint { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 2px 0; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; }
+button {
+  font: inherit; font-size: 12.5px; padding: 6px 10px; border-radius: 6px;
+  border: 1px solid var(--line); background: #fff; color: var(--text); cursor: pointer;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#micStatus { font-size: 12px; color: var(--muted); }
+#micStatus.ok { color: var(--accent); }
+#micStatus.err { color: #b3261e; }
+.stats { display: flex; gap: 14px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stats b { color: var(--text); }
+details summary { cursor: pointer; font-weight: 600; font-size: 12.5px; }
+details[open] summary { margin-bottom: 8px; }
+details .row + .row { margin-top: 10px; }
+#showPanel {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  opacity: 0.35;
+}
+#showPanel:hover, #showPanel:focus-visible { opacity: 1; }
+#tlModal {
+  position: fixed; inset: 0; z-index: 20; background: rgba(20,24,22,0.28);
+  display: grid; place-items: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.tl-card {
+  width: min(860px, 100%); max-height: 100%; overflow: auto; background: #fff; border: 1px solid var(--line);
+  border-radius: 12px; padding: 18px 20px; display: grid; gap: 12px; font-size: 13px; box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+}
+.tl-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.tl-head h2 { margin: 0; font-size: 17px; text-wrap: balance; }
+.tl-grid { display: grid; grid-template-columns: 124px minmax(0, 1fr); column-gap: 12px; row-gap: 8px; align-items: center; }
+.tl-name { font-weight: 650; line-height: 1.2; }
+.tl-name small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tl-track { position: relative; height: 34px; background: #f3f5f4; border-radius: 6px; touch-action: none; }
+.tl-axis { position: relative; height: 18px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tl-axis span { position: absolute; transform: translateX(-50%); }
+.tl-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: #e2e6e4; }
+.tl-bar {
+  position: absolute; top: 3px; bottom: 3px; border-radius: 5px; background: #1d2321; color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 600;
+  cursor: grab; user-select: none; touch-action: none; white-space: nowrap; overflow: hidden; min-width: 8px;
+}
+.tl-bar:active { cursor: grabbing; }
+.tl-bar::before, .tl-bar::after { content: ""; position: absolute; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: rgba(255,255,255,0.55); }
+.tl-bar::before { left: 3px; } .tl-bar::after { right: 3px; }
+.tl-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tl-now { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #c62828; pointer-events: none; }
+.tl-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+#tlInfo { color: var(--muted); font-size: 12px; }
+#intro {
+  position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; text-align: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12vh max(16px, env(safe-area-inset-left, 0px));
+  background: rgba(255,255,255,0.55);
+}
+.intro-inner { max-width: 620px; display: grid; gap: 18px; justify-items: center; }
+.intro-kicker { font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+#introTitle { margin: 0; font-size: clamp(56px, 11vw, 128px); line-height: 0.9; font-weight: 900; letter-spacing: -0.04em; color: #000; }
+.intro-rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; text-align: left; font-size: clamp(15px, 1.8vw, 19px); line-height: 1.4; color: var(--text); max-width: 34em; }
+.intro-rules li { display: grid; grid-template-columns: 2.1em 1fr; align-items: start; gap: 6px; }
+.intro-rules b.n { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: #000; color: #fff; font-size: 0.8em; }
+.intro-calib { display: grid; gap: 8px; justify-items: center; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,0.85); }
+.calib-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.calib-bar { width: 160px; height: 8px; border-radius: 4px; background: #e8ecea; overflow: hidden; }
+.calib-bar div { height: 100%; width: 0; background: var(--accent); transition: width 0.1s linear; }
+#calibOut { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text); }
+.row .calib-line { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.intro-opts { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; font-size: 13px; color: var(--muted); }
+.intro-opts label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.intro-opts input { accent-color: var(--accent); }
+#introStart, #introNoMic { font-size: 18px; padding: 12px 24px; border-radius: 999px; }
+#introStart { font-size: 18px; padding: 12px 28px; border-radius: 999px; }
+.intro-btns { justify-content: center; align-items: center; }
+@media (max-width: 520px) { .tl-grid { grid-template-columns: 84px minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+
+<canvas id="stage" aria-label="Bühne mit Ameisen, die einen Baum bauen"></canvas>
+
+<section id="panel" aria-label="Einstellungen">
+  <h1>Lärmeisen</h1>
+
+  <div class="btns">
+    <button id="micBtn" class="primary">Mikrofon starten</button>
+    <button id="tlBtn">Zeitstrahl</button>
+    <button id="restartBtn">Neu starten</button>
+    <button id="fsBtn">Vollbild</button>
+    <button id="hideBtn">Regler ausblenden</button>
+  </div>
+  <div id="micStatus">Mikrofon aus. Zum Testen Leertaste halten oder Testlautstärke nutzen.</div>
+
+  <div class="row">
+    <label for="tInput">Zeit t <output id="tOut">–</output></label>
+    <div class="tline"><input id="tInput" type="number" min="0" max="10" step="0.1" placeholder="auto" inputmode="decimal"> <span>s</span> <button id="tAuto" type="button">auto</button></div>
+    <div class="hint">Abstand zwischen zwei Ameisen (0 bis 10 s, 0 = so schnell wie möglich). Leer = aus dem Zeitstrahl. Ein fester Wert lässt den Zeitstrahl entsprechend schneller oder langsamer ablaufen.</div>
+  </div>
+
+  <div class="row">
+    <label for="speedSlider">Zeitraffer <output id="speedOut">1×</output></label>
+    <input id="speedSlider" type="range" min="1" max="50" step="1" value="1">
+    <div class="hint">Beschleunigt Ankunft und Laufen der Ameisen.</div>
+  </div>
+
+  <div class="row">
+    <div class="calib-line"><label>Grundlautstärke <output id="baseOut">–</output></label><button id="calibBtn2">Neu messen</button></div>
+    <div class="hint">Das gemessene Grundrauschen des Raums gilt als null.</div>
+  </div>
+
+  <div class="row">
+    <label for="thrSlider">Schwellenwert <output id="thrOut">60 %</output></label>
+    <input id="thrSlider" type="range" min="5" max="100" step="1" value="60">
+    <div class="hint">Schwarze Linie im Lautstärkebalken links.</div>
+  </div>
+
+  <div class="stats">
+    <span><span id="objOut">Baum</span>: <b id="countOut">0</b> / <b id="totalOut">0</b></span>
+    <span>Einstürze: <b id="crashOut">0</b></span>
+  </div>
+  <div class="stats">
+    <span>Minute <b id="clockOut">0</b> von <b id="endOut">0</b></span>
+  </div>
+
+  <details>
+    <summary>Weitere Einstellungen</summary>
+    <div class="row">
+      <label for="partSlider">Ameisen fallen nach <output id="partOut">0,5 s</output></label>
+      <input id="partSlider" type="range" min="0.1" max="5" step="0.1" value="0.5">
+    </div>
+    <div class="row">
+      <label for="dropSlider">Anteil, der fällt <output id="dropOut">40 %</output></label>
+      <input id="dropSlider" type="range" min="10" max="90" step="5" value="40">
+    </div>
+    <div class="row">
+      <label for="crashSlider">Einsturz nach <output id="crashTimeOut">0,6 s</output></label>
+      <input id="crashSlider" type="range" min="0.1" max="8" step="0.1" value="0.6">
+    </div>
+    <div class="row">
+      <label for="sensSlider">Mikrofon-Empfindlichkeit <output id="sensOut">50 %</output></label>
+      <input id="sensSlider" type="range" min="0" max="100" step="1" value="50">
+    </div>
+    <div class="row">
+      <label for="testSlider">Testlautstärke <output id="testOut">0 %</output></label>
+      <input id="testSlider" type="range" min="0" max="100" step="1" value="0">
+      <div class="hint">Simuliert Lärm ohne Mikrofon. Leertaste halten = sehr laut. Taste H blendet die Regler aus.</div>
+    </div>
+  </details>
+</section>
+<button id="showPanel" hidden>Regler</button>
+
+<div id="intro" role="dialog" aria-labelledby="introTitle">
+  <div class="intro-inner">
+    <div class="intro-kicker">Die Lärmampel für eure Klasse</div>
+    <h1 id="introTitle">Lärmeisen</h1>
+    <ol class="intro-rules">
+      <li><b class="n">1</b><span>Solange es leise ist, kommen Ameisen auf die Bühne und bauen gemeinsam etwas Großes.</span></li>
+      <li><b class="n">2</b><span>Wird es lauter, kommt Wind auf: Alles schwankt, einzelne Ameisen purzeln herunter oder werden weggeweht. Der Balken links zeigt, wie laut ihr seid.</span></li>
+      <li><b class="n">3</b><span>Bleibt es zu lange über der schwarzen Linie, fallen Ameisen herunter, und alles kann einstürzen.</span></li>
+      <li><b class="n">4</b><span>Wenn alles fertig ist, wartet eine Überraschung auf euch.</span></li>
+    </ol>
+    <div class="intro-calib">
+      <div class="calib-row">
+        <button id="calibBtn">Grundlautstärke messen</button>
+        <div class="calib-bar" aria-hidden="true"><div id="calibFill"></div></div>
+        <span id="calibOut">Noch nicht gemessen</span>
+      </div>
+      <div class="hint">Alle sitzen 5 Sekunden so still wie im Unterricht. Dieses Grundrauschen zählt danach als „leise“.</div>
+    </div>
+    <div class="intro-opts">
+      <label><input type="checkbox" id="introHide" checked> Regler ausblenden (Taste H)</label>
+      <label><input type="checkbox" id="introFs" checked> Vollbild</label>
+    </div>
+    <div class="btns intro-btns">
+      <button id="introStart" class="primary">Mit Mikrofon starten</button>
+      <button id="introNoMic">Ohne Mikrofon starten</button>
+      <button id="introTl">Zeitstrahl einstellen</button>
+    </div>
+    <div class="hint">Mit Mikrofon fragt der Browser nach der Erlaubnis. Ohne Mikrofon bauen die Ameisen einfach, Lärm lässt sich dann mit der Leertaste oder der Testlautstärke vorführen.</div>
+  </div>
+</div>
+
+<div id="tlModal" hidden role="dialog" aria-modal="true" aria-labelledby="tlTitle">
+  <div class="tl-card">
+    <div class="tl-head">
+      <h2 id="tlTitle">Zeitstrahl: Wann bauen die Ameisen was?</h2>
+      <button id="tlClose">Schließen</button>
+    </div>
+    <div class="hint">Balken verschieben legt den Start fest. Am linken oder rechten Rand ziehen ändert die Dauer bis zur Fertigstellung. Was sich überlappt, wird gleichzeitig gebaut. Wenn alles fertig ist, folgen Schuss und Zersplittern. Tastatur: Pfeiltasten verschieben, mit Umschalt ändern sie die Länge.</div>
+    <div class="tl-grid" id="tlGrid"></div>
+    <div class="tl-foot">
+      <span id="tlInfo"></span>
+      <div class="btns">
+        <button id="tlDefault">Standard</button>
+        <button id="tlApply" class="primary">Übernehmen und neu starten</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const cv = document.getElementById("stage");
+  const ctx = cv.getContext("2d");
+  const $ = (id) => document.getElementById(id);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const TAU = Math.PI * 2;
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const ease = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+  // ---------- settings ----------
+  const S = { t: 4, speed: 1, thr: 0.6, partTime: 0.5, dropShare: 0.4, crashTime: 0.6, sens: 0.5, test: 0 };
+  const fmt = (n, d = 1) => n.toFixed(d).replace(".", ",");
+  function bindSlider(id, outId, apply, show) {
+    const el = $(id), out = $(outId);
+    const upd = () => { apply(parseFloat(el.value)); out.textContent = show(parseFloat(el.value)); };
+    el.addEventListener("input", upd); upd();
+  }
+  S.tFix = null;   // fixed ant interval in seconds (null = from timeline)
+  const tInput = document.getElementById("tInput");
+  const readT = () => { const v = parseFloat(String(tInput.value).replace(",", ".")); S.tFix = isFinite(v) ? Math.min(10, Math.max(0, v)) : null; };
+  tInput.addEventListener("input", readT);
+  tInput.addEventListener("change", () => { readT(); if (S.tFix !== null) tInput.value = S.tFix; });
+  document.getElementById("tAuto").addEventListener("click", () => { tInput.value = ""; readT(); });
+  bindSlider("speedSlider", "speedOut", v => S.speed = v, v => v + "×");
+  bindSlider("thrSlider", "thrOut", v => S.thr = v / 100, v => v + " %");
+  bindSlider("partSlider", "partOut", v => S.partTime = v, v => fmt(v) + " s");
+  bindSlider("dropSlider", "dropOut", v => S.dropShare = v / 100, v => v + " %");
+  bindSlider("crashSlider", "crashTimeOut", v => S.crashTime = v, v => fmt(v) + " s");
+  bindSlider("sensSlider", "sensOut", v => S.sens = v / 100, v => v + " %");
+  bindSlider("testSlider", "testOut", v => S.test = v / 100, v => v + " %");
+
+  // ---------- generic slot building ----------
+  const R = 0.027;                       // ant spacing relative to the stage size
+  function poisson(list, Rn, tries, sampler, conflicts) {
+    for (let k = 0; k < tries; k++) {
+      const p = sampler();
+      if (!p) continue;
+      let ok = true;
+      for (const q of list) {
+        if ((q.x - p.x) ** 2 + (q.y - p.y) ** 2 < Rn * Rn && (!conflicts || conflicts(p, q))) { ok = false; break; }
+      }
+      if (ok) list.push(p);
+    }
+    return list;
+  }
+  function finishSlots(list, Rn, isRoot) {
+    for (const p of list) { p.nb = []; p.parent = null; p.ant = null; p.reserved = false; p.cx = p.x; p.cy = p.y; p.rot = 0; }
+    for (const p of list) for (const q of list) {
+      if (p === q) continue;
+      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (d < Rn * 2.1) p.nb.push({ s: q, d });
+    }
+    list.forEach(p => p.nb.sort((a, b) => a.d - b.d));
+    const dist = new Map(), open = [], done = new Set();
+    for (const p of list) if (isRoot ? isRoot(p) : p.y < Rn * 1.3) { dist.set(p, rnd(0, 0.02)); open.push(p); }
+    while (open.length) {
+      let bi = 0;
+      for (let i = 1; i < open.length; i++) if (dist.get(open[i]) < dist.get(open[bi])) bi = i;
+      const p = open.splice(bi, 1)[0];
+      if (done.has(p)) continue;
+      done.add(p);
+      for (const { s: q, d } of p.nb) {
+        if (done.has(q)) continue;
+        const c = dist.get(p) + (d + Math.max(0, p.y - q.y) * 2.5) * rnd(0.75, 1.35);
+        if (!dist.has(q) || c < dist.get(q)) { dist.set(q, c); q.parent = p; open.push(q); }
+      }
+    }
+    const out = list.filter(p => dist.has(p));
+    out.forEach(p => { p.nb = p.nb.filter(n => dist.has(n.s)); p.key = dist.get(p) + rnd(0, Rn * 1.5); });
+    out.sort((a, b) => a.key - b.key);
+    out.forEach(p => p.kids = []);
+    out.forEach(p => { if (p.parent) p.parent.kids.push(p); });
+    out.forEach((p, i) => {
+      p.i = i;
+      p.head = p.parent ? Math.atan2(p.y - p.parent.y, p.x - p.parent.x) + rnd(-0.6, 0.6) : Math.PI / 2 + rnd(-0.5, 0.5);
+    });
+    return out;
+  }
+
+  // ---------- object 1: tree ----------
+  const TREE_FRAC = 1;
+  const treeSlots = (() => {
+    const Rn = R / TREE_FRAC, TRUNK_TOP = 0.47;
+    const C = [[0, 0.66, 0.26], [-0.2, 0.57, 0.16], [0.21, 0.58, 0.15], [-0.12, 0.81, 0.15], [0.13, 0.8, 0.15], [0, 0.88, 0.11]];
+    const trunkHalf = (y) => 0.055 + 0.075 * Math.max(0, 0.1 - y) / 0.1 + 0.01 * Math.sin(y * 23);
+    const inside = (x, y) => {
+      if (y < Rn * 0.4) return false;
+      if (y <= TRUNK_TOP && Math.abs(x + 0.015 * Math.sin(y * 9)) <= trunkHalf(y)) return true;
+      return C.some(([a, b, r]) => (x - a) ** 2 + (y - b) ** 2 <= r * r);
+    };
+    return finishSlots(poisson([], Rn, 60000, () => { const x = rnd(-0.5, 0.5), y = rnd(0, 1); return inside(x, y) ? { x, y } : null; }), Rn);
+  })();
+
+  // ---------- object 1b: big acacia (left, background) ----------
+  const FIR_FRAC = 1.0;
+  const firSlots = (() => {
+    const Rn = R / FIR_FRAC;
+    const seg = (x, y, ax, ay, bx, by) => {
+      const dx = bx - ax, dy = by - ay, t = clamp01(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy));
+      return Math.hypot(x - ax - dx * t, y - ay - dy * t);
+    };
+    const ell = (x, y, cx0, cy0, rx, ry) => ((x - cx0) / rx) ** 2 + ((y - cy0) / ry) ** 2 <= 1;
+    const inside = (x, y) => {
+      if (y < Rn * 0.4) return false;
+      // slender, slightly leaning trunk with a small flare at the ground
+      if (y < 0.5 && Math.abs(x - 0.04 * y) < 0.032 + 0.03 * Math.max(0, 0.07 - y) / 0.07) return true;
+      // branches fanning out into the crown
+      if (seg(x, y, 0.02, 0.46, -0.3, 0.76) < 0.028) return true;
+      if (seg(x, y, 0.02, 0.46, 0.32, 0.77) < 0.028) return true;
+      if (seg(x, y, 0.02, 0.5, 0.04, 0.78) < 0.026) return true;
+      if (seg(x, y, -0.13, 0.6, -0.12, 0.78) < 0.022) return true;
+      // wide, flat umbrella crown
+      if (y > 0.74 && y < 0.95 && (ell(x, y, 0, 0.83, 0.5, 0.075) || ell(x, y, -0.2, 0.86, 0.3, 0.07) || ell(x, y, 0.22, 0.855, 0.28, 0.07))) return true;
+      return false;
+    };
+    return finishSlots(poisson([], Rn, 50000, () => { const x = rnd(-0.52, 0.52), y = rnd(0, 1); return inside(x, y) ? { x, y } : null; }), Rn);
+  })();
+
+  // ---------- object 1c: street lantern (right) ----------
+  const LAMP_FRAC = 0.85;
+  const lampSlots = (() => {
+    const Rn = R / LAMP_FRAC;
+    const inside = (x, y) => {
+      if (y < Rn * 0.4) return false;
+      const ax = Math.abs(x);
+      if (y < 0.05) return ax < 0.13;                              // foot
+      if (y < 0.1) return ax < 0.085;
+      if (y < 0.69) return ax < 0.045;                             // pole
+      if (y < 0.73) return ax < 0.1;                               // collar
+      if (y < 0.9) {                                               // glass box: only the frame, the glass stays white
+        const hw = 0.1 + (y - 0.73) / 0.17 * 0.09;
+        if (ax > hw) return false;
+        return ax > hw - 0.045 || y < 0.755 || y > 0.875;
+      }
+      if (y < 0.97) return ax < 0.25 * (1 - (y - 0.9) / 0.07) + 0.03;   // roof
+      return ax < 0.035;                                           // knob
+    };
+    return finishSlots(poisson([], Rn * 0.9, 40000, () => { const x = rnd(-0.26, 0.26), y = rnd(0, 1); return inside(x, y) ? { x, y } : null; }), Rn);
+  })();
+
+  // ---------- object 2: ball ----------
+  const BALL_FRAC = 0.24;
+  const ballSlots = (() => {
+    const Rn = R / BALL_FRAC;
+    return finishSlots(poisson([], Rn * 0.95, 20000, () => {
+      const x = rnd(-0.5, 0.5), y = rnd(0, 1);
+      return (x * x + (y - 0.5) ** 2 <= 0.25 && y > Rn * 0.3) ? { x, y } : null;
+    }), Rn);
+  })();
+
+  // ---------- object 3: human (skeleton; ants are attached to bones) ----------
+  const HUMAN_FRAC = 0.62;
+  const RADII = { torso: 0.1, head: 0.1, thighA: 0.07, shinA: 0.058, thighB: 0.07, shinB: 0.058, uarmA: 0.055, farmA: 0.05, uarmB: 0.055, farmB: 0.05 };
+  const GROUP = { torso: "C", head: "C", thighA: "A", shinA: "A", uarmA: "A", farmA: "A", thighB: "B", shinB: "B", uarmB: "B", farmB: "B" };
+  const POSE_REST = { lean: 0, lA: [0.22, 0], lB: [-0.22, 0], aA: [0.8, 0.2], aB: [-0.8, 0.2], hop: 0 };
+  function humanBones(P) {
+    const hip = [0, 0.48];
+    const td = [-Math.sin(P.lean), Math.cos(P.lean)];
+    const at = (o, d, l) => [o[0] + d[0] * l, o[1] + d[1] * l];
+    const neck = at(hip, td, 0.32), sh = at(hip, td, 0.29);
+    const limb = (o, l1, l2, a, b) => {
+      const k = [o[0] - Math.sin(a) * l1, o[1] - Math.cos(a) * l1];
+      return [k, [k[0] - Math.sin(a - b) * l2, k[1] - Math.cos(a - b) * l2]];
+    };
+    const [kA, fA] = limb(hip, 0.24, 0.24, P.lA[0], P.lA[1]);
+    const [kB, fB] = limb(hip, 0.24, 0.24, P.lB[0], P.lB[1]);
+    const [eA, hA] = limb(sh, 0.16, 0.15, P.aA[0], -P.aA[1]);
+    const [eB, hB] = limb(sh, 0.16, 0.15, P.aB[0], -P.aB[1]);
+    const b = {
+      torso: [at(hip, td, 0.04), at(hip, td, 0.25)], head: [at(neck, td, 0.11), at(neck, td, 0.14)],
+      thighA: [hip, kA], shinA: [kA, fA], thighB: [hip, kB], shinB: [kB, fB],
+      uarmA: [sh, eA], farmA: [eA, hA], uarmB: [sh, eB], farmB: [eB, hB],
+    };
+    const dy = -Math.min(fA[1], fB[1]) + (P.hop || 0);
+    for (const k in b) b[k] = b[k].map(p => [-p[0], p[1] + dy]);   // mirrored: faces right
+    return b;
+  }
+  const humanSlots = (() => {
+    const Rn = R / HUMAN_FRAC;
+    const bones = humanBones(POSE_REST);
+    const list = [];
+    for (const name in bones) {
+      const [A, B] = bones[name], r = RADII[name];
+      const dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy) || 1e-6;
+      const nx = dx / len, ny = dy / len;
+      poisson(list, Rn, 1500, () => {
+        const u = rnd(-r / len, 1 + r / len), v = rnd(-r, r);
+        const t = clamp01(u);
+        const px = A[0] + dx * u - ny * v, py = A[1] + dy * u + nx * v;
+        const qx = A[0] + dx * t, qy = A[1] + dy * t;
+        if ((px - qx) ** 2 + (py - qy) ** 2 > r * r || py < Rn * 0.3) return null;
+        return { x: px, y: py, bone: name, u, v, g: GROUP[name], restAng: Math.atan2(dy, dx) };
+      }, (p, q) => p.g === q.g);
+    }
+    return finishSlots(list, Rn);
+  })();
+
+  // ---------- object: dog (built sitting, then runs off) ----------
+  const DOG_FRAC = 0.38;
+  const DOG_R = { torso: 0.13, neck: 0.08, skull: 0.095, snout: 0.07, ear: 0.04, tail: 0.035, fA1: 0.05, fA2: 0.04, fB1: 0.05, fB2: 0.04, hA1: 0.075, hA2: 0.045, hB1: 0.075, hB2: 0.045 };
+  const DOG_G = { torso: "C", neck: "C", skull: "C", snout: "C", ear: "C", tail: "C", fA1: "A", fA2: "A", hA1: "A", hA2: "A", fB1: "B", fB2: "B", hB1: "B", hB2: "B" };
+  const DOG_SIT = {
+    hip: [0, 0.14], sh: [0.26, 0.5], nk: [0.34, 0.64], hd: [0.42, 0.74], ns: [0.6, 0.7], ear: [0.34, 0.86], tl: [-0.28, 0.05],
+    fAk: [0.31, 0.26], fAp: [0.34, 0.03], fBk: [0.27, 0.26], fBp: [0.29, 0.03],
+    hAk: [0.2, 0.15], hAp: [0.3, 0.03], hBk: [0.15, 0.13], hBp: [0.25, 0.03],
+  };
+  function dogRun(p) {
+    const k = {
+      hip: [0, 0.44], sh: [0.5, 0.47], nk: [0.62, 0.58], hd: [0.7, 0.66], ns: [0.88, 0.6], ear: [0.6, 0.76], tl: [-0.28, 0.6 + 0.06 * Math.sin(p * 2)],
+    };
+    const leg = (o, ph, l1, l2) => {
+      const a = Math.sin(ph) * 0.7, b = Math.max(0, Math.cos(ph)) * 0.9;
+      const kn = [o[0] + Math.sin(a) * l1, o[1] - Math.cos(a) * l1];
+      return [kn, [kn[0] + Math.sin(a - b) * l2, kn[1] - Math.cos(a - b) * l2]];
+    };
+    [k.fAk, k.fAp] = leg(k.sh, p, 0.22, 0.22); [k.fBk, k.fBp] = leg(k.sh, p + 0.6, 0.22, 0.22);
+    [k.hAk, k.hAp] = leg(k.hip, p + Math.PI, 0.22, 0.22); [k.hBk, k.hBp] = leg(k.hip, p + Math.PI + 0.6, 0.22, 0.22);
+    return k;
+  }
+  function dogBones(b, p) {
+    const S0 = DOG_SIT, S1 = dogRun(p), k = {};
+    for (const n in S0) k[n] = [S0[n][0] + (S1[n][0] - S0[n][0]) * b, S0[n][1] + (S1[n][1] - S0[n][1]) * b];
+    const bones = {
+      torso: [k.hip, k.sh], neck: [k.sh, k.nk], skull: [k.nk, k.hd], snout: [k.hd, k.ns], ear: [k.hd, k.ear], tail: [k.hip, k.tl],
+      fA1: [k.sh, k.fAk], fA2: [k.fAk, k.fAp], fB1: [k.sh, k.fBk], fB2: [k.fBk, k.fBp],
+      hA1: [k.hip, k.hAk], hA2: [k.hAk, k.hAp], hB1: [k.hip, k.hBk], hB2: [k.hBk, k.hBp],
+    };
+    const dy = -Math.min(k.fAp[1], k.fBp[1], k.hAp[1], k.hBp[1]) + 0.02;
+    for (const n in bones) bones[n] = bones[n].map(q => [q[0] - 0.15, q[1] + dy]);
+    return bones;
+  }
+  const dogSlots = (() => {
+    const Rn = R / DOG_FRAC;
+    const bones = dogBones(0, 0), list = [];
+    for (const name in bones) {
+      const [A, B] = bones[name], r = DOG_R[name];
+      const dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy) || 1e-6, nx = dx / len, ny = dy / len;
+      poisson(list, Rn * 0.9, 1200, () => {
+        const u = rnd(-r / len, 1 + r / len), v = rnd(-r, r), t = clamp01(u);
+        const px = A[0] + dx * u - ny * v, py = A[1] + dy * u + nx * v;
+        if ((px - A[0] - dx * t) ** 2 + (py - A[1] - dy * t) ** 2 > r * r || py < Rn * 0.3) return null;
+        return { x: px, y: py, bone: name, u, v, g: DOG_G[name], restAng: Math.atan2(dy, dx) };
+      }, (p, q) => p.g === q.g || p.g === "C" || q.g === "C");
+    }
+    return finishSlots(list, Rn);
+  })();
+
+  // ---------- objects 4-6: kite string, kite, longer string ----------
+  const STR_N = 22, EXT_N = 34, KITE_N = 0.3;
+  const lineSlots = (n) => Array.from({ length: n }, (_, i) => ({ x: 0, y: 0, nb: [], kids: [], parent: null, ant: null, reserved: false, cx: 0, cy: 0, rot: 0, i, head: 0, line: true }));
+  const strSlots = lineSlots(STR_N), extSlots = lineSlots(EXT_N);
+  const kiteSlots = (() => {
+    const Rn = R / KITE_N;
+    const pts = poisson([], Rn * 0.8, 9000, () => {
+      const x = rnd(-0.36, 0.36), y = rnd(0, 1);
+      const w = y >= 0.65 ? 0.36 * (1 - y) / 0.35 : 0.36 * y / 0.65;
+      return Math.abs(x) <= w ? { x, y } : null;
+    });
+    for (let t = Rn * 0.9; t < 0.85; t += Rn * 0.85) pts.push({ x: 0.07 * Math.sin(t * 11), y: -t });   // tail
+    return finishSlots(pts, Rn, p => Math.hypot(p.x, p.y) < Rn * 1.25);
+  })();
+
+  // ---------- scene objects ----------
+  const tree = { key: "tree", name: "Baum", slots: treeSlots, frac: TREE_FRAC, zoom: 1, zoom0: 1, bx: 0, swayK: 1, ox: 0, oy: 0, scenery: true };
+  const fir = { key: "fir", name: "Akazie", slots: firSlots, frac: FIR_FRAC, zoom: 0.62, zoom0: 0.62, bx: -0.52, swayK: 0.8, ox: 0, oy: 0, scenery: true };
+  const lamp = { key: "lamp", name: "Laterne", slots: lampSlots, frac: LAMP_FRAC, zoom: 1, zoom0: 1, bx: 0.6, swayK: 0.3, ox: 0, oy: 0, scenery: true };
+  const SCENERY = [tree, fir, lamp];
+  const world = { z: 1, target: 1 };
+  const ball = { key: "ball", name: "Ball", slots: ballSlots, frac: BALL_FRAC, zoom: 1, swayK: 0.5, ox: 0, oy: 0, spin: 0 };
+  const human = { key: "human", name: "Mensch", slots: humanSlots, frac: HUMAN_FRAC, zoom: 1, swayK: 0.35, ox: 0, oy: 0, pose: POSE_REST };
+  const str = { key: "str", name: "Schnur", slots: strSlots, frac: 1, zoom: 1, swayK: 0, ox: 0, oy: 0 };
+  const ext = { key: "ext", name: "Lange Schnur", slots: extSlots, frac: 1, zoom: 1, swayK: 0, ox: 0, oy: 0 };
+  const kite = { key: "kite", name: "Drachen", slots: kiteSlots, frac: 1, zoom: 1, swayK: 0, ox: 0, oy: 0 };
+  const LINE = [str, ext];
+  const dog = { key: "dog", name: "Hund", slots: dogSlots, frac: DOG_FRAC, zoom: 1, swayK: 0.3, ox: 0, oy: 0, b: 0, p: 0, run: null, done: false };
+  const WIND_OBJS = [tree, fir, lamp, ball, human, dog];
+  const OBJS = [fir, tree, lamp, ball, dog, human, str, ext, kite];   // drawing order: back to front
+  OBJS.forEach(o => o.slots.forEach(s => s.obj = o));
+  $("totalOut").textContent = treeSlots.length;
+
+  // ---------- layout ----------
+  let W = 0, H = 0, DPR = 1, size = 400, cx = 0, groundY = 0, L = 16, leftEdge = 0;
+  const BAR_X = 18, BAR_W = 26;
+  const ZOOM_BACK = 0.6;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    groundY = H - Math.max(28, H * 0.06);
+    leftEdge = BAR_X + BAR_W + 24;
+    size = Math.max(120, Math.min(groundY * 0.86, (W - leftEdge - 20) * 0.95));
+    cx = leftEdge + (W - leftEdge) / 2;
+    L = R * size * 1.5;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+  const ballHomeX = () => Math.min(W - size * BALL_FRAC * 0.8 - 10, cx + size * 0.62);
+  const humanHomeX = () => Math.max(leftEdge + size * HUMAN_FRAC * 0.3, cx - size * 0.62);
+  function layout(dt) {
+    world.z += (world.target - world.z) * Math.min(1, dt * 0.9);
+    for (const o of SCENERY) {
+      o.zoom = o.zoom0 * world.z;
+      o.ox = cx + o.bx * size * world.z;
+      o.oy = groundY - (1 - o.zoom) * H * 0.18;
+    }
+    for (const o of OBJS) o.scale = size * o.frac * o.zoom;
+    for (const o of [str, ext, kite]) { o.ox = cx; o.oy = groundY; }
+    if (!scene.ballFlying) { ball.ox = ballHomeX(); ball.oy = groundY; }
+    if (scene.stage === "build" || scene.stage === "clear" || scene.stage === "release") human.ox = humanHomeX();
+    if (!dog.run) dog.ox = cx + size * 0.18;
+    dog.oy = groundY;
+    human.oy = groundY;
+  }
+
+  // ---------- sway: damped spring driven by loudness ----------
+  let level = 0, th = 0, om = 0;
+  const hist = [];
+  function updateSway(dt, now) {
+    const k = 16, c = 2.2;
+    const n = Math.sin(now * 0.0019) + 0.7 * Math.sin(now * 0.0029 + 1.3) + 0.45 * Math.sin(now * 0.0011 + 2.1) + 0.3 * Math.sin(now * 0.0047);
+    const amp = 0.0035 + 0.032 * Math.pow(level, 1.4);
+    const bias = 0.028 * Math.pow(level, 1.3);   // the wind pushes everything to the right
+    om += (k * (amp * n + bias) - k * th - c * om) * dt;
+    th += om * dt;
+    hist.push(now, th);
+    while (hist.length > 2 && hist[0] < now - 700) hist.splice(0, 2);
+  }
+  function thAt(t) {
+    for (let i = hist.length - 2; i >= 0; i -= 2) if (hist[i] <= t) return hist[i + 1];
+    return hist.length ? hist[1] : 0;
+  }
+  function bend(o, x, y, now) {
+    const h = clamp01(y);
+    const a = thAt(now - 300 * h) * Math.pow(h, 0.6) * o.swayK;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    return { x: o.ox + (x * ca + y * sa) * o.scale, y: o.oy - (-x * sa + y * ca) * o.scale, a };
+  }
+
+  // current (animated) slot positions
+  const lineChain = () => strSlots.concat(extSlots).filter(s => s.ant).sort((a, b) => b.placedAt - a.placedAt);   // hand first
+  const kiteState = { x: 0, y: 0, rot: -0.4 };
+  function handPoint() {
+    const b = humanBones(human.pose).farmA[1];
+    const X = human.ox + b[0] * human.scale, Y = human.oy - b[1] * human.scale;
+    return [(X - cx) / size, (groundY - Y) / size];
+  }
+  function updateKiteLine(now) {
+    const Hd = handPoint(), t = now / 1000;
+    const kdt = Math.min(0.05, (now - (kiteState.last || now)) / 1000); kiteState.last = now;
+    const right = (W - cx - 40) / size, top = (groundY - 24) / size;
+    if (!kiteState.fly) {
+      // the longer the string, the further and higher the kite climbs
+      const pTarget = clamp01(extSlots.filter(s => s.ant).length / EXT_N);
+      kiteState.p = (kiteState.p || 0) + (pTarget - (kiteState.p || 0)) * Math.min(1, kdt * 1.5);
+    }
+    const p = kiteState.p || 0, pe = p * p * (3 - 2 * p);
+    const K1 = [Math.min(right - KITE_N * 0.5, Hd[0] + 0.42), Math.min(top - KITE_N * 1.05, Hd[1] + 0.3)];
+    const KF = [right - KITE_N * 0.45, top - KITE_N * 1.05];
+    const fl = 0.25 + level * 1.4;
+    if (kiteState.fly) {
+      // the string snapped: the wind carries the kite away to the right
+      const f = kiteState.fly;
+      f.vx += kdt * (0.5 + level * 1.5); f.vy += kdt * 0.15;
+      kiteState.x += f.vx * kdt; kiteState.y += f.vy * kdt;
+      kiteState.rot += kdt * f.spin;
+      if (kiteState.x > right + 0.6 || kiteState.y > top + 0.4) {
+        for (const s of kiteSlots) if (s.ant) { s.ant.gone = true; s.ant = null; }
+      }
+    } else {
+      kiteState.x = lerp(K1[0], KF[0], pe) + Math.sin(t * 1.7) * 0.02 * fl + level * 0.04;
+      kiteState.y = lerp(K1[1], KF[1], pe) + Math.sin(t * 2.3 + 1) * 0.025 * fl;
+      kiteState.rot = -0.4 + Math.sin(t * 3.1) * 0.13 * fl;
+    }
+    const cr = Math.cos(kiteState.rot), sr = Math.sin(kiteState.rot);
+    for (const s of kiteSlots) {
+      s.cx = kiteState.x + (s.x * cr - s.y * sr) * KITE_N;
+      s.cy = kiteState.y + (s.x * sr + s.y * cr) * KITE_N;
+      s.rot = kiteState.rot;
+    }
+    // string: the newest ant sits at the hand, the oldest holds the kite
+    const chain = lineChain(), n = chain.length;
+    const kiteUp = kiteSlots.some(s => s.ant);
+    const d = R * 0.95;
+    const dx = K1[0] - Hd[0], dy = K1[1] - Hd[1], dl = Math.hypot(dx, dy) || 1;
+    const K = [kiteState.x, kiteState.y];
+    const C = [(Hd[0] + K[0]) / 2 + level * 0.05, Math.max(0.01, (Hd[1] + K[1]) / 2 - 0.1 * (1 - pe * 0.6))];
+    for (let k = 0; k < n; k++) {
+      const s = chain[k];
+      if (!kiteUp) {
+        s.cx = Hd[0] + dx / dl * d * (k + 0.5);
+        s.cy = Hd[1] + dy / dl * d * (k + 0.5) - 0.0004 * k * k;
+      } else {
+        const u = (k + 0.5) / n, v = 1 - u;
+        s.cx = v * v * Hd[0] + 2 * v * u * C[0] + u * u * K[0];
+        s.cy = v * v * Hd[1] + 2 * v * u * C[1] + u * u * K[1];
+      }
+      s.cy += Math.sin(t * 4 + k * 0.6) * 0.004 * (0.3 + level) * (1 - pe);
+    }
+    for (let k = 0; k < n; k++) {
+      const s = chain[k], a = chain[Math.max(0, k - 1)], b = chain[Math.min(n - 1, k + 1)];
+      s.rot = Math.atan2(b.cy - a.cy, b.cx - a.cx);
+      s.link = k > 0 ? chain[k - 1] : null;
+      s.nb = k < n - 1 ? [{ s: chain[k + 1], d: 0 }] : [];
+    }
+    for (const s of strSlots.concat(extSlots)) if (!s.ant) { s.cx = Hd[0]; s.cy = Hd[1]; s.rot = 0; }
+    for (const s of kiteSlots) s.link = !s.parent && n ? chain[n - 1] : null;
+  }
+  function updateSlots(now) {
+    const cb = Math.cos(ball.spin), sb = Math.sin(ball.spin);
+    for (const s of ballSlots) {
+      const dx = s.x, dy = s.y - 0.5;
+      s.cx = dx * cb - dy * sb; s.cy = 0.5 + dx * sb + dy * cb; s.rot = ball.spin;
+    }
+    const dbones = dogBones(dog.b, dog.p);
+    for (const s of dogSlots) {
+      const [A, B] = dbones[s.bone];
+      const dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy) || 1e-6;
+      const nx = dx / len, ny = dy / len;
+      s.cx = A[0] + dx * s.u - ny * s.v; s.cy = A[1] + dy * s.u + nx * s.v;
+      s.rot = Math.atan2(dy, dx) - s.restAng;
+    }
+    const bones = humanBones(human.pose);
+    for (const s of humanSlots) {
+      const [A, B] = bones[s.bone];
+      const dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy) || 1e-6;
+      const nx = dx / len, ny = dy / len;
+      s.cx = A[0] + dx * s.u - ny * s.v; s.cy = A[1] + dy * s.u + nx * s.v;
+      s.rot = Math.atan2(dy, dx) - s.restAng;
+    }
+  }
+
+  // ---------- scene state ----------
+  const scene = { stage: "intro", t: 0, clock: 0, ballFlying: false, walkP: 0, flight: null };
+
+  // ---------- timeline (minutes): [start, end] per object ----------
+  const TL_DEFAULT = { tree: [0, 16], fir: [10, 22], lamp: [17, 24], ball: [24, 27], human: [27, 34], dog: [30, 36], str: [34, 36], kite: [36, 40], ext: [40, 47] };
+  const TL_MAX = 90;
+  let TL = JSON.parse(JSON.stringify(TL_DEFAULT));
+  try {
+    const saved = JSON.parse(localStorage.getItem("laermeisen-timeline") || "null");
+    if (saved && Object.keys(TL_DEFAULT).every(k => Array.isArray(saved[k]) && saved[k].length === 2)) TL = saved;
+  } catch (e) {}
+  const tlEnd = () => Math.max(...Object.values(TL).map(v => v[1]));
+  let lastRate = 1;
+  // how fast the timeline runs: 1 normally, or so that the ant interval equals the typed t
+  function timeRate() {
+    if (S.tFix === null) return (lastRate = 1);
+    const tg = activeTargets();
+    if (!tg.length) return lastRate;
+    const iv = tg.reduce((n, o) => n + antInterval(o), 0) / tg.length;
+    return (lastRate = Math.min(80, iv / Math.max(S.tFix, 0.0125)));
+  }
+  const antInterval = (o) => (TL[o.key][1] - TL[o.key][0]) * 60 / o.slots.length;   // seconds per ant
+  function resetSchedule() {
+    scene.clock = 0; scene.hold = 0; kiteState.p = 0; kiteState.fly = null;
+    dog.done = false; dog.run = null; dog.b = 0; dog.p = 0;
+    OBJS.forEach(o => { o.spawnAcc = 1e9; o.announced = false; });
+  }
+  resetSchedule();
+  const isComplete = (o) => o.done || o.slots.every(s => s.ant);
+  const share = (o) => o.slots.reduce((n, s) => n + (s.ant ? 1 : 0), 0) / o.slots.length;
+  // objects ants may work on right now (several at once while the scenery grows)
+  function activeTargets() {
+    if (scene.stage !== "build") return [];
+    const dep = { str: () => isComplete(human), kite: () => isComplete(str), ext: () => isComplete(kite) };
+    return OBJS.filter(o => scene.clock >= TL[o.key][0] * 60 && !isComplete(o) && (!dep[o.key] || dep[o.key]()));
+  }
+
+  // ---------- ants ----------
+  let ants = [];
+  let crashes = 0, message = null;
+  const say = () => {};   // no explanatory texts on the stage
+  // a slot is free to take once its parent holds an ant or an ant is on the way there (late ants wait at the foot)
+  const slotReady = (s) => !s.ant && !s.reserved && (!s.parent || s.parent.ant || s.parent.reserved);
+
+  function newAnt(props) {
+    return Object.assign({
+      seed: Math.random() * 1000, gait: Math.random() * TAU, pace: rnd(0.85, 1.25),
+      antF: rnd(0.7, 1.4), fidget: 0, ang: 0, fast: 1, gx: 0, gh: 0,
+    }, props);
+  }
+  function pickTarget(a, only) {
+    if (a.slot) { a.slot.reserved = false; a.slot = null; }
+    const cands = (only ? [only] : activeTargets()).filter(o => o.slots.some(slotReady));
+    if (!cands.length) return false;
+    const o = cands[Math.floor(Math.random() * cands.length)];
+    for (const s of o.slots) if (slotReady(s)) { s.reserved = true; a.slot = s; break; }
+    if (!a.slot) return false;
+    a.root = a.slot; while (a.root.parent) a.root = a.root.parent;
+    if (o === kite) { const lc = lineChain(); if (lc.length) a.root = lc[0]; }
+    a.jit = rnd(-0.3, 0.3) * L;
+    return true;
+  }
+  function spawn(o) {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const a = newAnt({ state: "approach", gx: side < 0 ? -30 : W + 30 });
+    if (!pickTarget(a, o)) return;
+    ants.push(a);
+  }
+  function startClimb(a) {
+    const o = a.slot.obj;
+    if (a.slot.parent && !a.slot.parent.ant && a.slot.parent.reserved && !a.slot.ant && activeTargets().includes(o)) { a.pauseT = 0.15; return; }   // wait at the foot until the ant below is in place
+    if (a.slot.ant || (a.slot.parent && !a.slot.parent.ant) || !activeTargets().includes(o)) { if (!pickTarget(a)) a.state = "leave"; return; }
+    const chain = [];
+    for (let s = a.slot; s; s = s.parent) chain.unshift(s);
+    a.path = (o === kite ? lineChain() : []).concat(chain);   // kite ants climb up the string
+    a.nx = (a.gx - o.ox) / o.scale; a.ny = -(groundY - o.oy) / o.scale;
+    a.state = "climb";
+  }
+  function antScreen(a, now) {
+    if (a.state === "placed" || a.state === "climb") return bend(a.slot.obj, a.nx, a.ny, now);
+    return { x: a.gx, y: groundY - a.gh, a: 0 };
+  }
+  function knockDown(list, now, burst) {
+    for (const a of list) {
+      if (a.state === "fall" || a.state === "stunned" || a.state === "leave") continue;
+      const p = antScreen(a, now);
+      a.k = a.slot ? a.slot.obj.zoom : 1;
+      if (a.slot) { if (a.slot.ant === a) a.slot.ant = null; a.slot.reserved = false; a.slot = null; }
+      a.gx = p.x; a.gh = groundY - p.y; a.ang = a.ang - p.a;
+      a.state = "fall";
+      if (burst) {
+        const dx = p.x - burst.x, dy = (groundY - p.y) - (groundY - burst.y);
+        const d = Math.hypot(dx, dy) || 1, sp = L * rnd(10, 26);
+        a.vx = dx / d * sp + rnd(-1, 1) * L * 3; a.vy = dy / d * sp + L * rnd(4, 12);
+        a.va = rnd(-20, 20); a.fast = 3.2;
+      } else {
+        a.vx = rnd(-1, 1) * L * 5 + Math.sign(th) * L * 4 * level;
+        a.vy = rnd(0.2, 1) * L * 5; a.va = rnd(-10, 10);
+      }
+    }
+  }
+  function cascade(now) {
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const o of OBJS) {
+        const loose = o.slots.filter(s => s.ant && s.parent && !s.parent.ant).map(s => s.ant);
+        if (loose.length) { knockDown(loose, now); changed = true; }
+      }
+    }
+    knockDown(ants.filter(a => a.state === "climb" && a.slot && a.slot.parent && !a.slot.parent.ant), now);
+  }
+  function dropPart(now) {
+    const placed = [];
+    for (const o of OBJS) for (const s of o.slots) if (s.ant) placed.push({ s, k: s.i / o.slots.length + Math.random() * 0.35 });
+    placed.sort((p, q) => q.k - p.k);
+    const n = Math.round(placed.length * S.dropShare);
+    knockDown(placed.slice(0, n).map(p => p.s.ant).concat(ants.filter(a => a.state === "climb")), now);
+    cascade(now);
+    if (n) say("Zu laut! Ameisen verlieren den Halt.", now, 2500);
+  }
+  function collapse(now) {
+    const victims = ants.filter(a => a.state === "placed" || a.state === "climb");
+    if (!victims.length) return;
+    knockDown(victims, now);
+    crashes++; $("crashOut").textContent = crashes;
+    world.target = 1; resetSchedule();
+    say("Eingestürzt! Die Ameisen fangen von vorne an.", now, 3500);
+  }
+
+  // ---------- the football sequence ----------
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function lerpPose(P, Q, t) {
+    const r = {};
+    for (const k in P) r[k] = Array.isArray(P[k]) ? P[k].map((v, i) => lerp(v, Q[k][i], t)) : lerp(P[k], Q[k], t);
+    return r;
+  }
+  function walkPose(p, amt = 1) {
+    const s = Math.sin(p);
+    return lerpPose(POSE_REST, {
+      lean: 0.1,
+      lA: [0.45 * s, 0.1 + 0.8 * Math.max(0, Math.cos(p))],
+      lB: [-0.45 * s, 0.1 + 0.8 * Math.max(0, -Math.cos(p))],
+      aA: [-0.4 * s, 0.4], aB: [0.4 * s, 0.4],
+      hop: 0.015 * Math.abs(Math.cos(p)),
+    }, amt);
+  }
+  const POSE_WINDUP = { lean: -0.06, lA: [-0.9, 1.35], lB: [0.12, 0.2], aA: [-0.7, 0.5], aB: [1.0, 0.3], hop: 0 };
+  const POSE_STRIKE = { lean: 0.15, lA: [1.2, 0.05], lB: [-0.08, 0.1], aA: [0.8, 0.3], aB: [-0.8, 0.3], hop: 0 };
+  const POSE_HOLD = { lean: -0.05, lA: [0.22, 0], lB: [-0.22, 0], aA: [2.0, 0.35], aB: [-0.7, 0.2], hop: 0 };
+  const POSE_CHEER = { lean: 0, lA: [0.2, 0], lB: [-0.2, 0], aA: [2.45, 0.1], aB: [-2.45, 0.1], hop: 0 };
+
+  function windDrop(now, blow) {
+    let best = null;
+    for (let k = 0; k < 14; k++) {
+      const o = WIND_OBJS[Math.floor(Math.random() * WIND_OBJS.length)];
+      if (o.run) continue;
+      const sl = o.slots[Math.floor(Math.random() * o.slots.length)];
+      if (!sl.ant || sl.ant.state !== "placed" || sl.kids.some(q => q.ant)) continue;
+      const h = o.oy - sl.cy * o.scale;
+      if (!best || h < best.h) best = { sl, h };
+    }
+    if (!best) return;
+    const a = best.sl.ant;
+    knockDown([a], now);
+    if (blow) { a.vx = L * rnd(22, 38); a.vy = L * rnd(3, 9); a.blown = true; a.va = rnd(-14, 14); }
+    else a.vx = L * rnd(1, 5) * (0.5 + level);
+  }
+  function startSequence(now) {
+    scene.stage = "release"; scene.t = 0; scene.walkP = 0;
+    kiteState.fly = { vx: 0.5 + level, vy: 0.25, spin: rnd(-1.5, -0.6) };   // snap!
+    knockDown(ants.filter(a => a.slot && LINE.includes(a.slot.obj)), now);
+    say("Ratsch! Die Schnur reißt, und der Drachen fliegt davon.", now, 3500);
+  }
+  function runSequence(dt, now) {
+    scene.t += dt;
+    const hs = human.scale, bs = ball.scale;
+    if (scene.stage === "release") {
+      human.pose = lerpPose(POSE_REST, POSE_HOLD, ease(clamp01(1 - scene.t / 0.7)));
+      if (scene.t > 1.0 && kiteSlots.every(q => !q.ant)) { scene.stage = "walk"; scene.t = 0; scene.walkP = 0; say("Jetzt holt der Mensch den Ball.", now, 2500); }
+    } else if (scene.stage === "walk") {
+      const stopX = ball.ox - bs * 0.5 - hs * 0.3;
+      const v = hs * 0.42;
+      const step = Math.min(v * dt, stopX - human.ox);
+      human.ox += step;
+      scene.walkP += step / (hs * 0.36) * Math.PI;
+      human.pose = walkPose(scene.walkP, Math.min(1, scene.t * 2));
+      if (stopX - human.ox < 0.5) { scene.stage = "windup"; scene.t = 0; scene.from = human.pose; }
+    } else if (scene.stage === "windup") {
+      human.pose = lerpPose(scene.from, POSE_WINDUP, ease(clamp01(scene.t / 0.75)));
+      if (scene.t > 0.85) { scene.stage = "strike"; scene.t = 0; }
+    } else if (scene.stage === "strike") {
+      human.pose = lerpPose(POSE_WINDUP, POSE_STRIKE, clamp01(scene.t / 0.16) ** 2);
+      if (scene.t > 0.16) {
+        scene.stage = "flight"; scene.t = 0; scene.ballFlying = true;
+        scene.flight = { x0: ball.ox, y0: ball.oy };
+      }
+    } else if (scene.stage === "flight") {
+      // bank shot: left wall -> middle of the ceiling -> right wall -> tree
+      const r0 = size * BALL_FRAC * 0.5;
+      const f = scene.flight;
+      if (!f.pts) {
+        const tx = tree.ox + tree.scale * 0.02, ty = tree.oy - tree.scale * 0.62;
+        f.pts = [
+          [f.x0, f.y0 - r0],
+          [W - r0 - 6, groundY - H * 0.42],
+          [cx, r0 + 6],
+          [leftEdge + r0, groundY - H * 0.5],
+          [tx, ty],
+        ];
+        f.len = [];
+        for (let i = 1; i < f.pts.length; i++) f.len.push(Math.hypot(f.pts[i][0] - f.pts[i - 1][0], f.pts[i][1] - f.pts[i - 1][1]));
+        f.total = f.len.reduce((a, b) => a + b, 0);
+        f.T = 2.4;
+      }
+      const u = clamp01(scene.t / f.T);
+      let dist = u * f.total, seg = 0;
+      while (seg < f.len.length - 1 && dist > f.len[seg]) { dist -= f.len[seg]; seg++; }
+      const q = clamp01(dist / f.len[seg]);
+      const A = f.pts[seg], B = f.pts[seg + 1];
+      const last = seg === f.len.length - 1;
+      ball.zoom = last ? lerp(1, ZOOM_BACK * 0.9, q) : 1;
+      const r = size * BALL_FRAC * 0.5 * ball.zoom;
+      ball.ox = lerp(A[0], B[0], q);
+      ball.oy = lerp(A[1], B[1], q) + r;
+      ball.spin += dt * 14 * (seg % 2 ? 1 : -1);
+      if (seg !== f.seg) { if (f.seg != null) say(["", "Bande!", "Decke!", "Und noch einmal die Bande!"][seg] || "", now, 900); f.seg = seg; }
+      human.pose = lerpPose(POSE_STRIKE, POSE_REST, ease(clamp01(scene.t / 0.6)));
+      if (u >= 1) {
+        const hit = bend(ball, 0, 0.5, now);
+        const victims = ants.filter(a => a.slot && a.slot.obj !== human);
+        knockDown(victims, now, { x: hit.x, y: hit.y });
+        scene.stage = "cheer"; scene.t = 0;
+        say("Tor! Alles zersplittert!", now, 3000);
+      }
+    } else if (scene.stage === "cheer") {
+      const jump = Math.max(0, Math.sin(scene.t * 9)) * 0.06 * clamp01(scene.t * 3);
+      human.pose = lerpPose(POSE_REST, POSE_CHEER, ease(clamp01(scene.t / 0.4)));
+      human.pose.hop = jump;
+      if (scene.t > 2.2) {
+        ants.filter(a => a.slot && a.slot.obj === human).forEach(a => a.fast = 3);
+        knockDown(ants.filter(a => a.slot && a.slot.obj === human), now);
+        ants.forEach(a => a.fast = 3);
+        scene.stage = "clear"; scene.t = 0;
+      }
+    } else if (scene.stage === "clear") {
+      if (!ants.length) {
+        world.target = world.z = 1; ball.zoom = 1; ball.spin = 0; scene.ballFlying = false;
+        human.pose = POSE_REST; resetSchedule();
+        scene.stage = "build";
+        say("Neue Runde: Die Ameisen bauen wieder einen Baum.", now, 3000);
+      }
+    }
+  }
+
+  // ---------- audio ----------
+  let analyser = null, buf = null, audioCtx = null, spaceHeld = false;
+  const micStatus = $("micStatus");
+  async function startMic() {
+    if (analyser) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      micStatus.textContent = "Dieser Browser erlaubt hier kein Mikrofon. Testlautstärke oder Leertaste nutzen.";
+      micStatus.className = "err"; return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      buf = new Float32Array(analyser.fftSize);
+      src.connect(analyser);
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      micStatus.textContent = "Mikrofon läuft.";
+      micStatus.className = "ok";
+      $("micBtn").textContent = "Mikrofon an";
+      $("micBtn").disabled = true;
+    } catch (e) {
+      micStatus.textContent = "Kein Mikrofonzugriff (" + (e && e.name ? e.name : "Fehler") + "). Bitte im Browser erlauben. Zum Testen Leertaste halten.";
+      micStatus.className = "err";
+    }
+  }
+  $("micBtn").addEventListener("click", startMic);
+  document.addEventListener("click", () => { if (audioCtx && audioCtx.state === "suspended") audioCtx.resume(); });
+  function readMic() {
+    if (!analyser) return 0;
+    analyser.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    const db = 20 * Math.log10(Math.sqrt(sum / buf.length) + 1e-9);
+    const lo = -50 - S.sens * 30, hi = lo + 55;
+    return clamp01((db - lo) / (hi - lo));
+  }
+
+  // ---------- base volume (calibration) ----------
+  let baseLevel = 0;
+  try { const v = parseFloat(localStorage.getItem("laermeisen-base")); if (v >= 0 && v < 0.9) baseLevel = v; } catch (e) {}
+  const calib = { on: false, t: 0, dur: 5, samples: [] };
+  function showBase() {
+    const txt = baseLevel > 0 ? Math.round(baseLevel * 100) + " %" : "nicht gemessen";
+    $("baseOut").textContent = txt;
+    $("calibOut").textContent = baseLevel > 0 ? "Grundlautstärke: " + txt : "Noch nicht gemessen";
+  }
+  showBase();
+  async function startCalibration() {
+    await startMic();
+    if (!analyser) { $("calibOut").textContent = "Ohne Mikrofon kann nicht gemessen werden."; return; }
+    calib.on = true; calib.t = 0; calib.samples = [];
+    $("calibBtn").disabled = $("calibBtn2").disabled = true;
+    say("Grundlautstärke wird gemessen … bitte 5 Sekunden still sein.", performance.now(), 5200);
+  }
+  function calibStep(dt, m) {
+    if (!calib.on) return;
+    calib.t += dt; calib.samples.push(m);
+    const left = Math.max(0, calib.dur - calib.t);
+    $("calibFill").style.width = Math.min(100, calib.t / calib.dur * 100) + "%";
+    $("calibOut").textContent = "Messe … noch " + Math.ceil(left) + " s";
+    $("baseOut").textContent = "misst …";
+    if (calib.t >= calib.dur) {
+      const sm = calib.samples.slice().sort((a, b) => a - b);
+      // the 80th percentile plus a little headroom: normal room noise stays at zero
+      baseLevel = Math.min(0.85, sm[Math.floor(sm.length * 0.8)] + 0.03);
+      try { localStorage.setItem("laermeisen-base", String(baseLevel)); } catch (e) {}
+      calib.on = false;
+      $("calibBtn").disabled = $("calibBtn2").disabled = false;
+      $("calibBtn").textContent = "Neu messen";
+      showBase();
+      say("Grundlautstärke gemessen. Ab jetzt zählt dieses Grundrauschen als leise.", performance.now(), 3000);
+    }
+  }
+  $("calibBtn").addEventListener("click", startCalibration);
+  $("calibBtn2").addEventListener("click", startCalibration);
+
+  // ---------- controls ----------
+  $("restartBtn").addEventListener("click", () => {
+    ants = []; OBJS.forEach(o => o.slots.forEach(s => { s.ant = null; s.reserved = false; }));
+    world.z = world.target = 1; ball.zoom = 1; ball.spin = 0; human.pose = POSE_REST;
+    scene.stage = "build"; scene.ballFlying = false; resetSchedule();
+    crashes = 0; $("crashOut").textContent = "0"; message = null;
+  });
+  $("fsBtn").addEventListener("click", () => {
+    try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+  });
+  const panel = $("panel"), showBtn = $("showPanel");
+  const setPanel = (vis) => { panel.hidden = !vis; showBtn.hidden = vis; };
+  $("hideBtn").addEventListener("click", () => setPanel(false));
+  showBtn.addEventListener("click", () => setPanel(true));
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space") { spaceHeld = true; e.preventDefault(); }
+    if ((e.key === "h" || e.key === "H") && intro.hidden) setPanel(panel.hidden);
+  });
+  window.addEventListener("keyup", (e) => { if (e.code === "Space") spaceHeld = false; });
+  window.addEventListener("blur", () => spaceHeld = false);
+  try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {}); } catch (e) {}
+
+  // ---------- start screen ----------
+  const intro = $("intro");
+  setPanel(false); showBtn.hidden = true;
+  let introAcc = 0.8;
+  function beginRound(withMic) {
+    if (withMic) startMic();
+    else if (!analyser) { micStatus.textContent = "Ohne Mikrofon gestartet. Mit „Mikrofon starten“ kannst du es später einschalten."; micStatus.className = ""; }
+    if ($("introFs").checked) { try { document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} }
+    intro.hidden = true;
+    setPanel(!$("introHide").checked);
+    scene.stage = "build"; resetSchedule();
+    say("Psst! Die ersten Ameisen kommen.", performance.now(), 3000);
+  }
+  $("introStart").addEventListener("click", () => beginRound(true));
+  $("introNoMic").addEventListener("click", () => beginRound(false));
+  $("introTl").addEventListener("click", () => openTimeline());
+  $("introStart").focus();
+
+  // ---------- timeline editor ----------
+  const tlModal = $("tlModal"), tlGrid = $("tlGrid");
+  let draft = null;
+  const pct = (m) => (m / TL_MAX * 100) + "%";
+  const fmtMin = (m) => fmt(m, m % 1 ? 1 : 0);
+  function renderTimeline() {
+    tlGrid.textContent = "";
+    // axis
+    const unit = document.createElement("div"); unit.className = "hint"; unit.textContent = "Minuten"; tlGrid.appendChild(unit);
+    const axis = document.createElement("div"); axis.className = "tl-axis";
+    for (let m = 0; m <= TL_MAX; m += 10) {
+      const sp = document.createElement("span"); sp.style.left = pct(m); sp.textContent = m;
+      axis.appendChild(sp);
+    }
+    tlGrid.appendChild(axis);
+    for (const o of [tree, fir, lamp, ball, human, dog, str, kite, ext]) {
+      const name = document.createElement("div"); name.className = "tl-name";
+      name.textContent = o.name;
+      const small = document.createElement("small"); small.id = "tlInfo-" + o.key; name.appendChild(small);
+      const track = document.createElement("div"); track.className = "tl-track";
+      for (let m = 10; m < TL_MAX; m += 10) { const t = document.createElement("div"); t.className = "tl-tick"; t.style.left = pct(m); track.appendChild(t); }
+      const now = document.createElement("div"); now.className = "tl-now"; now.dataset.now = "1"; track.appendChild(now);
+      const bar = document.createElement("div"); bar.className = "tl-bar"; bar.tabIndex = 0;
+      bar.setAttribute("role", "slider"); bar.setAttribute("aria-label", o.name + ": Start und Dauer");
+      bar.dataset.key = o.key;
+      track.appendChild(bar);
+      tlGrid.appendChild(name); tlGrid.appendChild(track);
+      attachDrag(bar, track, o);
+    }
+    updateBars();
+  }
+  function updateBars() {
+    for (const o of OBJS) {
+      const [a, b] = draft[o.key];
+      const bar = tlGrid.querySelector('.tl-bar[data-key="' + o.key + '"]');
+      bar.style.left = pct(a); bar.style.width = pct(b - a);
+      bar.textContent = fmtMin(a) + "–" + fmtMin(b) + " min";
+      bar.setAttribute("aria-valuetext", "Start " + fmtMin(a) + " Minuten, fertig nach " + fmtMin(b) + " Minuten");
+      const iv = (b - a) * 60 / o.slots.length;
+      $("tlInfo-" + o.key).textContent = o.slots.length + " Ameisen, alle " + fmt(iv) + " s";
+    }
+    const end = Math.max(...Object.values(draft).map(v => v[1]));
+    $("tlInfo").textContent = "Alles fertig nach " + fmtMin(end) + " Minuten, danach kommt der Schuss.";
+  }
+  function drawNow() {
+    const m = scene.stage === "build" ? scene.clock / 60 : tlEnd();
+    tlGrid.querySelectorAll("[data-now]").forEach(el => el.style.left = pct(Math.min(TL_MAX, m)));
+  }
+  const snap = (m) => Math.round(m * 2) / 2;
+  function setRange(o, a, b, mode) {
+    const MIN = 1;
+    if (mode === "move") { const d = b - a; a = Math.max(0, Math.min(TL_MAX - d, a)); b = a + d; }
+    if (mode === "left") a = Math.max(0, Math.min(b - MIN, a));
+    if (mode === "right") b = Math.min(TL_MAX, Math.max(a + MIN, b));
+    draft[o.key] = [snap(a), snap(b)];
+    updateBars();
+  }
+  function attachDrag(bar, track, o) {
+    bar.addEventListener("pointerdown", (e) => {
+      const r = bar.getBoundingClientRect(), edge = Math.min(14, r.width / 3);
+      const mode = e.clientX - r.left < edge ? "left" : r.right - e.clientX < edge ? "right" : "move";
+      const start = draft[o.key].slice(), x0 = e.clientX, tw = track.getBoundingClientRect().width;
+      bar.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        const dm = (ev.clientX - x0) / tw * TL_MAX;
+        if (mode === "move") setRange(o, start[0] + dm, start[1] + dm, mode);
+        else if (mode === "left") setRange(o, start[0] + dm, start[1], mode);
+        else setRange(o, start[0], start[1] + dm, mode);
+      };
+      const up = () => { bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", up); bar.removeEventListener("pointercancel", up); };
+      bar.addEventListener("pointermove", move); bar.addEventListener("pointerup", up); bar.addEventListener("pointercancel", up);
+      e.preventDefault();
+    });
+    bar.addEventListener("pointermove", (e) => {
+      if (e.buttons) return;
+      const r = bar.getBoundingClientRect(), edge = Math.min(14, r.width / 3);
+      bar.style.cursor = (e.clientX - r.left < edge || r.right - e.clientX < edge) ? "ew-resize" : "grab";
+    });
+    bar.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const d = e.key === "ArrowLeft" ? -0.5 : 0.5, [a, b] = draft[o.key];
+      if (e.shiftKey) setRange(o, a, b + d, "right"); else setRange(o, a + d, b + d, "move");
+      e.preventDefault(); e.stopPropagation();
+    });
+  }
+  function openTimeline() { draft = JSON.parse(JSON.stringify(TL)); renderTimeline(); tlModal.hidden = false; drawNow(); $("tlClose").focus(); }
+  function closeTimeline() { tlModal.hidden = true; (intro.hidden ? $("tlBtn") : $("introTl")).focus(); }
+  $("tlBtn").addEventListener("click", openTimeline);
+  $("tlClose").addEventListener("click", closeTimeline);
+  tlModal.addEventListener("click", (e) => { if (e.target === tlModal) closeTimeline(); });
+  tlModal.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTimeline(); e.stopPropagation(); });
+  tlModal.addEventListener("keyup", (e) => e.stopPropagation());
+  $("tlDefault").addEventListener("click", () => { draft = JSON.parse(JSON.stringify(TL_DEFAULT)); updateBars(); });
+  $("tlApply").addEventListener("click", () => {
+    TL = JSON.parse(JSON.stringify(draft));
+    try { localStorage.setItem("laermeisen-timeline", JSON.stringify(TL)); } catch (e) {}
+    closeTimeline();
+    if (intro.hidden) $("restartBtn").click(); else $("introStart").focus();
+  });
+
+  // ---------- drawing: ant seen from the side ----------
+  const HIPS = [0.075, 0.015, -0.045];
+  const REST = [[0.3, 0.25], [0.03, 0.28], [-0.27, 0.25]];
+  function leg(hx, hy, fx, fy) {
+    const dx = fx - hx, dy = fy - hy, len = Math.hypot(dx, dy) || 1;
+    let px = -dy / len, py = dx / len;
+    if (py > 0) { px = -px; py = -py; }
+    const b = Math.max(0.03 * L, (0.62 * L - len) * 0.45);
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo((hx + fx) / 2 + px * b, (hy + fy) / 2 + py * b); ctx.lineTo(fx, fy); ctx.stroke();
+  }
+  function clampReach(hx, hy, tx, ty, maxR) {
+    const dx = tx - hx, dy = ty - hy, d = Math.hypot(dx, dy);
+    return d <= maxR ? [tx, ty] : [hx + dx / d * maxR, hy + dy / d * maxR];
+  }
+  function drawAnt(a, sx, sy, ang, flip, mode, grips, now, k) {
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const toFrame = (px, py) => { const dx = (px - sx) / k, dy = (py - sy) / k; return [dx * ca - dy * sa, (dx * sa + dy * ca) * flip]; };
+    ctx.save();
+    ctx.translate(sx, sy); ctx.rotate(-ang); ctx.scale(k, k * flip);
+    ctx.lineWidth = Math.max(0.9, L * 0.045);
+    const g = a.gait;
+    const bob = (mode === "walk" || a.fidget > 0) ? Math.sin(g * 2) * L * 0.015 : Math.sin(now * 0.002 * a.antF + a.seed) * L * 0.01;
+    ctx.translate(0, bob);
+    const hy = 0.05 * L;
+    for (let side = 0; side < 2; side++) {
+      for (let i = 0; i < 3; i++) {
+        const hx = HIPS[i] * L + (side ? 0.015 * L : 0);
+        let fx = REST[i][0] * L + (side ? 0.04 * L : 0), fy = REST[i][1] * L;
+        const off = (i % 2 === 0 ? 0 : Math.PI) + (side ? Math.PI : 0);
+        if (mode === "walk") {
+          fx += Math.sin(g + off) * 0.11 * L;
+          fy -= Math.max(0, Math.cos(g + off)) * 0.08 * L;
+        } else if (mode === "flail") {
+          fx += Math.sin(g * 1.7 + off) * 0.16 * L;
+          fy -= (0.5 + 0.5 * Math.sin(g * 2.3 + off)) * 0.25 * L;
+        } else {
+          const target = side === 0 ? (i === 0 ? grips[0] : i === 2 ? grips[1] : null) : (i === 0 ? grips[2] : null);
+          if (target) {
+            const [tx, ty] = toFrame(target[0], target[1]);
+            [fx, fy] = clampReach(hx, hy, tx, ty - bob, 0.6 * L);
+          } else if (i === 0) {
+            const w = now * 0.004 * a.antF + a.seed + side;
+            fx = 0.36 * L + Math.sin(w) * 0.08 * L; fy = 0.05 * L + Math.cos(w * 1.3) * 0.12 * L;
+          } else {
+            const w = now * 0.0015 * a.antF + a.seed * 3 + i + side;
+            fx += Math.sin(w) * 0.04 * L; fy += Math.cos(w) * 0.02 * L;
+          }
+          if (a.fidget > 0 && i === 1) { fx += Math.sin(g + off) * 0.1 * L; fy -= Math.max(0, Math.cos(g + off)) * 0.08 * L; }
+        }
+        leg(hx, hy, fx, fy);
+      }
+    }
+    const aw = now * 0.006 * a.antF + a.seed + (mode === "flail" ? g : 0);
+    for (let j = 0; j < 2; j++) {
+      const w = aw + j * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(0.3 * L, -0.08 * L);
+      ctx.lineTo(0.35 * L + Math.sin(w) * 0.03 * L, -0.23 * L);
+      ctx.lineTo(0.5 * L + Math.sin(w * 1.3) * 0.05 * L, -0.17 * L + Math.cos(w) * 0.05 * L);
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.ellipse(-0.25 * L, -0.02 * L, 0.18 * L, 0.125 * L, -0.25, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(-0.085 * L, 0, 0.035 * L, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0.03 * L, -0.025 * L, 0.115 * L, 0.055 * L, -0.18, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0.24 * L, -0.05 * L, 0.085 * L, 0.072 * L, 0.2, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0.3 * L, -0.02 * L); ctx.lineTo(0.35 * L, 0.03 * L); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBar(aboveTime) {
+    const top = 24, bottom = groundY, h = bottom - top;
+    const g = ctx.createLinearGradient(0, bottom, 0, top);
+    g.addColorStop(0, "#2fb350"); g.addColorStop(0.5, "#f2c230"); g.addColorStop(0.8, "#f07b2a"); g.addColorStop(1, "#e0322b");
+    ctx.globalAlpha = 0.13; ctx.fillStyle = g; roundRect(BAR_X, top, BAR_W, h, 6); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.save(); roundRect(BAR_X, top, BAR_W, h, 6); ctx.clip();
+    ctx.fillStyle = g; ctx.fillRect(BAR_X, bottom - h * level, BAR_W, h * level);
+    ctx.restore();
+    const ty = bottom - h * S.thr;
+    ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(BAR_X - 6, ty); ctx.lineTo(BAR_X + BAR_W + 6, ty); ctx.stroke();
+    ctx.fillStyle = "#000";
+    ctx.beginPath(); ctx.moveTo(BAR_X + BAR_W + 6, ty); ctx.lineTo(BAR_X + BAR_W + 13, ty - 5); ctx.lineTo(BAR_X + BAR_W + 13, ty + 5); ctx.fill();
+    if (aboveTime > 0) {
+      ctx.font = "600 11px system-ui, sans-serif"; ctx.fillStyle = "#c62828";
+      ctx.fillText(fmt(aboveTime) + " s", BAR_X + BAR_W + 16, ty + 4);
+    }
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  const streaks = [];
+  function drawWind(dt) {
+    const want = Math.round(level * 70);
+    const v = W * (0.25 + 1.6 * level);
+    ctx.save(); ctx.lineCap = "round";
+    while (streaks.length < want) streaks.push({ x: rnd(-W * 0.3, W), y: rnd(20, groundY - 10), len: rnd(40, 160), sp: rnd(0.7, 1.3), ph: rnd(0, TAU) });
+    for (let i = streaks.length - 1; i >= 0; i--) {
+      const st = streaks[i];
+      st.x += v * st.sp * dt;
+      if (st.x > W + 20) {
+        if (streaks.length > want) { streaks.splice(i, 1); continue; }
+        st.x = -st.len - rnd(0, W * 0.3); st.y = rnd(20, groundY - 10);
+      }
+      ctx.strokeStyle = "rgba(120,130,135," + Math.min(0.4, 0.1 + level * 0.3).toFixed(3) + ")";
+      ctx.lineWidth = 1.2 + level * 1.3;
+      const wob = Math.sin(st.ph + st.x * 0.01) * 6;
+      ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.quadraticCurveTo(st.x + st.len * 0.5, st.y + wob, st.x + st.len, st.y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ---------- main loop ----------
+  let last = performance.now();
+  let aboveTime = 0, didPart = false, didCrash = false;
+  const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return a + d * k; };
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const sdt = dt * S.speed;
+
+    const micRaw = readMic();
+    calibStep(dt, micRaw);
+    const mic = analyser ? clamp01((micRaw - baseLevel) / (1 - baseLevel)) : 0;
+    const raw = Math.max(mic, S.test, spaceHeld ? 1 : 0);
+    level += (raw - level) * (raw > level ? 0.45 : 0.08);
+
+    const building = scene.stage === "build";
+    if (level >= S.thr) {
+      aboveTime += dt;
+      if (building && !didPart && aboveTime > S.partTime) { didPart = true; dropPart(now); }
+      if (building && !didCrash && aboveTime > S.crashTime) { didCrash = true; collapse(now); }
+    } else { aboveTime = 0; didPart = false; didCrash = false; }
+
+    updateSway(dt, now);
+    if (building) {
+      // wind: light = sway, stronger = single ants tumble, even stronger = blown away
+      const tum = clamp01((level - S.thr * 0.55) / (S.thr * 0.3));
+      const blow = clamp01((level - S.thr * 0.85) / (S.thr * 0.15 + 0.03));
+      if (tum > 0 && Math.random() < dt * tum * 1.5) windDrop(now, false);
+      if (blow > 0 && Math.random() < dt * blow * 2.5) windDrop(now, true);
+      const holding = LINE.some(o => o.slots.some(q => q.ant)) ? 1 : 0;
+      scene.hold = (scene.hold || 0) + (holding - (scene.hold || 0)) * Math.min(1, dt * 1.5);
+      human.pose = lerpPose(POSE_REST, POSE_HOLD, ease(scene.hold));
+    }
+
+    // scene progress
+    const tRate = timeRate();
+    if (building) {
+      // with a fixed t the timeline waits while the ants lag behind it, so objects keep their order
+      const lag = S.tFix !== null && activeTargets().some(o => {
+        const [ta, tb] = TL[o.key];
+        const due = clamp01((scene.clock - ta * 60) / ((tb - ta) * 60)) * o.slots.length;
+        return o.slots.filter(sl => sl.ant).length < due - Math.max(3, o.slots.length * 0.1);
+      });
+      scene.clock += lag ? 0 : sdt * tRate;
+      const WORDS = { tree: "Jetzt entsteht ein Baum.", fir: "Jetzt entsteht eine Tanne.", lamp: "Jetzt entsteht eine Laterne.", ball: "Jetzt entsteht ein Ball.", human: "Jetzt entsteht ein Mensch.", str: "Der Mensch bekommt eine Schnur in die Hand.", kite: "An der Schnur entsteht ein Drachen.", ext: "Die Schnur wird länger und länger, der Drachen steigt …" };
+      for (const o of OBJS) if (!o.announced && scene.clock >= TL[o.key][0] * 60) {
+        o.announced = true;
+        if (scene.clock > 1) say(WORDS[o.key], now, 3000);
+      }
+      // step back as soon as the ball or the human starts
+      const fg = Math.min(TL.ball[0], TL.human[0]) * 60;
+      world.target = scene.clock >= fg ? ZOOM_BACK : 1;
+      // the finished dog stands up and runs off to the right
+      if (!dog.run && !dog.done && dogSlots.every(q => q.ant)) dog.run = { t: 0 };
+      if (dog.run) {
+        const r = dog.run;
+        r.t += dt;
+        dog.b = ease(clamp01(r.t / 0.7));
+        if (r.t > 0.5) {
+          const sp = clamp01((r.t - 0.5) / 0.6);
+          dog.ox += size * 0.85 * sp * dt;
+          dog.p += dt * 15 * sp;
+        }
+        if (dog.ox - dog.scale * 0.6 > W) {
+          for (const q of dogSlots) if (q.ant) { q.ant.gone = true; q.ant = null; }
+          dog.done = true; dog.run = null; dog.b = 0; dog.p = 0;
+        }
+      }
+      if (OBJS.every(isComplete)) startSequence(now);
+    } else if (scene.stage === "intro") {
+      // a few ants stroll across the start screen
+      introAcc += dt;
+      if (introAcc > 1.4 && ants.length < 12) {
+        introAcc = 0;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        ants.push(newAnt({ state: "leave", gx: side < 0 ? -30 : W + 30, dir: -side, fast: rnd(0.4, 0.8) }));
+      }
+    } else runSequence(dt, now);
+    layout(dt);
+    updateSlots(now);
+    updateKiteLine(now);
+
+    const tgts = activeTargets();
+    const target = tgts.length > 0;
+    $("objOut").textContent = scene.stage === "build" ? (tgts.length ? tgts.map(t => t.name).join(" + ") : "Fertig") : "Anstoß";
+    $("countOut").textContent = tgts.length ? tgts.reduce((n, t) => n + t.slots.filter(s => s.ant).length, 0) : "–";
+    $("totalOut").textContent = tgts.length ? tgts.reduce((n, t) => n + t.slots.length, 0) : "–";
+
+    if (building) {
+      for (const o of tgts) {
+        let iv = antInterval(o);
+        const coming = ants.filter(a => a.slot && a.slot.obj === o && a.state !== "placed").length;
+        // catch up when the ants fell behind the timeline (walking time, ants that fell down)
+        const [ta, tb] = TL[o.key];
+        const due = clamp01((scene.clock - ta * 60) / ((tb - ta) * 60)) * o.slots.length;
+        const have = o.slots.filter(sl => sl.ant).length + coming;
+        if (S.tFix === null && have < due - 1) iv *= 0.4;
+        o.spawnAcc = Math.min(o.spawnAcc + sdt * tRate, iv * 1.0001);
+        if (o.spawnAcc >= iv && o.slots.some(slotReady) && coming < o.slots.length) { o.spawnAcc = 0; spawn(o); }
+      }
+    }
+    const shown = tgts.length ? tgts.map(o => antInterval(o) / tRate) : [];
+    $("tOut").textContent = shown.length ? shown.map(v => fmt(v) + " s").join(" / ") : "–";
+    $("clockOut").textContent = fmt(scene.clock / 60);
+    $("endOut").textContent = tlEnd();
+    if (!tlModal.hidden) drawNow();
+
+    const scared = Math.max(0, (level - S.thr * 0.6) / (1 - S.thr * 0.6));
+    for (const a of ants) {
+      const walk = L * 2.2 * a.pace;
+      if (a.state === "approach") {
+        if (!a.slot || a.slot.ant || !activeTargets().includes(a.slot.obj)) { if (!pickTarget(a)) { a.state = "leave"; a.dir = a.gx < W / 2 ? -1 : 1; continue; } }
+        if (a.pauseT > 0) { a.pauseT -= sdt; continue; }
+        if (Math.random() < sdt * 0.12) a.pauseT = rnd(0.3, 1.2);
+        const o2 = a.slot.obj;
+        const bx = o2.ox + a.root.cx * o2.scale + a.jit;
+        const d = bx - a.gx, step = walk * sdt;
+        a.gait += sdt * 14 * a.pace;
+        a.ang = d > 0 ? 0 : Math.PI;
+        if (Math.abs(d) <= step) { a.gx = bx; startClimb(a); } else a.gx += Math.sign(d) * step;
+      } else if (a.state === "climb") {
+        const o2 = a.slot.obj;
+        let step = walk * 0.75 * (0.6 + 0.4 * Math.sin(now * 0.004 + a.seed)) * sdt / o2.scale;
+        a.gait += sdt * 16 * a.pace;
+        let lost = false;
+        while (step > 0 && a.path.length) {
+          const s = a.path[0];
+          if (s !== a.slot && !s.ant) { lost = true; break; }
+          const dx = s.cx - a.nx, dy = s.cy - a.ny, dist = Math.hypot(dx, dy);
+          if (dist > 1e-6) a.ang = angLerp(a.ang, Math.atan2(dy, dx), Math.min(1, sdt * 8));
+          if (dist <= step) { a.nx = s.cx; a.ny = s.cy; a.path.shift(); step -= dist; }
+          else { a.nx += dx / dist * step; a.ny += dy / dist * step; step = 0; }
+        }
+        if (lost) knockDown([a], now);
+        else if (!a.path.length) {
+          a.state = "placed"; a.slot.ant = a; a.slot.reserved = false; a.restAng = a.slot.head; a.slot.placedAt = now;
+        }
+      } else if (a.state === "placed") {
+        const s = a.slot, kk = Math.min(1, dt * 14);
+        a.nx += (s.cx - a.nx) * kk; a.ny += (s.cy - a.ny) * kk;
+        a.ang = angLerp(a.ang, a.restAng + 0.12 * Math.sin(now * 0.0007 * a.antF + a.seed), Math.min(1, dt * 3));
+        if (a.fidget > 0) { a.fidget -= dt; a.gait += dt * 18; }
+        else if (Math.random() < dt * (0.04 + scared * 1.5 + (scene.stage !== "build" && s.obj === human ? 0.6 : 0))) a.fidget = rnd(0.3, 0.9);
+      } else if (a.state === "fall") {
+        a.vy -= size * (a.blown ? 0.8 : 3.2) * dt; a.gx += a.vx * dt;
+        if (a.gx > W + 40 || a.gx < -60) { a.gone = true; continue; } a.gh += a.vy * dt; a.ang += a.va * dt; a.gait += dt * 30;
+        if (a.gh <= 0) {
+          a.gh = 0;
+          if (Math.abs(a.vy) > size * 0.25) { a.vy = -a.vy * 0.3; a.vx *= 0.5; a.va *= 0.5; }
+          else { a.state = "stunned"; a.until = now + rnd(700, 1800) / a.fast; a.vy = 0; a.ang = Math.random() < 0.5 ? 0 : Math.PI; }
+        }
+      } else if (a.state === "stunned") {
+        a.gait += dt * 30;
+        a.k += (1 - a.k) * Math.min(1, dt * 2);
+        if (now > a.until) { a.state = "leave"; a.dir = a.gx < W / 2 ? -1 : 1; }
+      } else if (a.state === "leave") {
+        a.gait += dt * 18 * a.fast;
+        a.k = a.k == null ? 1 : a.k + (1 - a.k) * Math.min(1, dt * 2);
+        a.ang = a.dir < 0 ? Math.PI : 0;
+        a.gx += a.dir * walk * 1.4 * Math.max(a.fast, S.speed * 0.5) * dt;
+        if (a.gx < -40 || a.gx > W + 40) a.gone = true;
+      }
+    }
+    ants = ants.filter(a => !a.gone);
+
+    // ---------- draw ----------
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+    drawWind(dt);
+    ctx.fillStyle = "#000"; ctx.strokeStyle = "#000"; ctx.lineCap = "round"; ctx.lineJoin = "round";
+
+    const shake = scared * L * 0.06;
+    for (const ob of OBJS) for (const s of ob.slots) {
+      if (!s.ant) continue;
+      const p = bend(ob, s.ant.nx, s.ant.ny, now);
+      s.sx = p.x + Math.sin(now * 0.03 + s.ant.seed) * shake;
+      s.sy = p.y + Math.cos(now * 0.027 + s.ant.seed) * shake;
+      s.sa = p.a;
+    }
+    // back to front: tree (background), then ball and human
+    for (const ob of OBJS) {
+      for (const s of ob.slots) {
+        if (!s.ant) continue;
+        const a = s.ant;
+        const ang = a.ang + s.rot - s.sa;
+        let flip;
+        const par = s.parent || s.link;
+        if (par && par.ant) {
+          const bx = Math.sin(ang), by = -Math.cos(ang);
+          flip = (bx * (par.sx - s.sx) - by * (par.sy - s.sy)) >= 0 ? 1 : -1;
+        } else flip = Math.cos(ang) >= 0 ? 1 : -1;
+        const hind = par && par.ant ? [par.sx, par.sy] : null;
+        let front = null, front2 = null;
+        const fx = Math.cos(a.ang + s.rot), fy = Math.sin(a.ang + s.rot);
+        for (const { s: q } of s.nb) {
+          if (!q.ant || q === s.parent) continue;
+          if ((q.cx - s.cx) * fx + (q.cy - s.cy) * fy > 0) { if (!front) front = [q.sx, q.sy]; else { front2 = [q.sx, q.sy]; break; } }
+        }
+        if (a.fidget > 0 && Math.sin(a.gait) > 0) front = null;
+        drawAnt(a, s.sx, s.sy, ang, flip, scared > 0.4 && a.fidget > 0 ? "flail" : "hold", [front, hind, front2], now, ob.zoom);
+      }
+    }
+    for (const a of ants) {
+      if (a.state === "placed") continue;
+      let sx, sy, ang = a.ang, flip, mode = "walk", k = 1;
+      if (a.state === "climb") {
+        const p = bend(a.slot.obj, a.nx, a.ny, now); sx = p.x; sy = p.y; ang -= p.a; k = a.slot.obj.zoom;
+        flip = Math.cos(ang) >= 0 ? 1 : -1;
+      } else {
+        k = a.k == null ? 1 : a.k;
+        sx = a.gx; sy = groundY - a.gh - L * 0.3 * k;
+        if (a.state === "fall") mode = "flail";
+        flip = Math.cos(ang) >= 0 ? 1 : -1;
+        if (a.state === "stunned") { mode = "flail"; flip = -flip; sy = groundY - L * 0.12; }
+        if (a.state === "approach" && a.pauseT > 0) mode = "hold";
+      }
+      drawAnt(a, sx, sy, ang, flip, mode, [null, null, null], now, k);
+    }
+
+    drawBar(aboveTime);
+
+    let msg = message && now < message.until ? message.text : null;
+    if (msg) {
+      ctx.font = "600 " + Math.round(Math.max(14, Math.min(22, W / 55))) + "px system-ui, sans-serif";
+      ctx.fillStyle = "#222"; ctx.textAlign = "center";
+      ctx.fillText(msg, cx, Math.min(H - 8, groundY + (H - groundY) / 2 + 9));
+      ctx.textAlign = "left";
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
+</script>
+</body>
+</html>
