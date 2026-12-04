@@ -135,6 +135,7 @@ button { cursor: pointer; }
 .tl-num { position: absolute; top: 170px; transform: translateX(-50%); font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tl-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 4px; }
 .tl-key span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+.vis-all { display: flex; justify-content: flex-end; margin: 0 0 6px; }
 .vis-list { display: flex; flex-direction: column; gap: 6px; }
 .vis-row { min-width: 0; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; background: #fff; border: 1px solid #d3e2ea; border-radius: 14px; padding: 8px 10px; transition: transform .15s ease, box-shadow .15s ease; }
 .vis-row.dragging { transition: none; box-shadow: 0 10px 26px rgba(0,0,0,.22); position: relative; z-index: 2; background: #fffdf6; }
@@ -389,6 +390,7 @@ body.preview .hud, body.preview .overlay, body.preview .paused-tag, body.preview
     <p id="seqIntro">Jeder ruhige Bonus bringt einen Besucher. Zieh die Besucher am Griff <b>☰</b> in die gewünschte Reihenfolge und stell ein, wie viele Boni nach dem vorherigen Besucher sie kommen. Zwischen den Besuchern kommen Haie, weiße Haie oder Wale. Ein Haken weg = kommt nicht.</p>
     <div class="tl-wrap"><div class="tl" id="seqTl" aria-label="Zeitstrahl der Besucher"></div></div>
     <p class="seq-total" id="seqTotal"></p>
+    <div class="vis-all"><button type="button" class="btn" id="btnVisAll">Alle Besucher abwählen</button></div>
     <div class="vis-list" id="visList"></div>
     <p class="seq-warn" id="seqWarn" hidden></p>
     <section class="seq-test">
@@ -1505,6 +1507,10 @@ const GV = (() => {
     const mP = cam.p(ell([1, .12, 0])[0]), cR = Math.cos(rot), sR = Math.sin(rot), mx = x + sc * (mP[0] * cR - mP[1] * sR), my = y + sc * (mP[0] * sR + mP[1] * cR);
     if (t > tR && t < tR + 4.6) for (let i = 0; i < 3; i++) if (Math.random() < dt * 22) { const r = Math.random(), F = e.fly, bk = F.v * (.25 + .2 * r);
       e.bub.push({ x: mx + (Math.random() - .5) * L * .03, y: my + (Math.random() - .5) * L * .03, vx: -Math.cos(F.ang) * bk + (Math.random() - .5) * L * .5, vy: -Math.sin(F.ang) * bk + (Math.random() - .5) * L * .5, t0: t, s: (1.5 + 4 * Math.random()) * (.5 + .5 * sc) * Math.max(1, L / 300) }); }
+    if (t > tR && t < tR + 3.2 && !reduceMotion) { // and big blubber bubbles from the mouth that rise to the surface
+      const nb = !e.blub ? 7 : Math.random() < dt * 9 ? 1 : 0; e.blub = true;
+      for (let i = 0; i < nb; i++) { const b = spawnBubble(mx + (Math.random() - .5) * L * .06, my + (Math.random() - .5) * L * .06, true); b.r *= 1.4 + Math.random() * .8; b.vx = -Math.cos(e.fly.ang) * (40 + Math.random() * 80) * U; }
+    }
     e.bub = e.bub.filter(b => t - b.t0 < 2.6);
     for (const b of e.bub) { b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= Math.pow(.15, dt); b.vy *= Math.pow(.15, dt); b.vy -= L * .35 * dt; const k = (t - b.t0) / 2.6, r = b.s * (1 + k * 1.2);
       g.strokeStyle = `rgba(255,255,255,${.8 * (1 - k)})`; g.lineWidth = 1.2; g.beginPath(); g.arc(b.x, b.y, r, 0, TAU); g.stroke();
@@ -1889,9 +1895,9 @@ function startEvent(kind) {
       loops: [3.2 + j * .45, 13.5 + j * .35], rolls: [8.2 + j * .3, 17.5 + j * .25] }));
     return { kind, t: 0, dir: d, Ld, pod, dur, v: (W + Ld * 7) / dur, y0: Math.min(H * .36, sandY - Ld * 1.6), ph: 0 };
   }
-  if (kind === 'inkpass') return { kind, t: 0, dir, dur: 16, ph: 0, splat: false };
+  if (kind === 'inkpass') return { kind, t: 0, dir, dur: IP.dur, ph: 0, splat: false };
   if (kind === 'diver') return { kind, t: 0, dir, dur: 21, ph: 0, bubT: 2 };
-  return { kind: 'kraken', t: 0, dir, dur: 16.6, ph: 0 };
+  return { kind: 'kraken', t: 0, dir, dur: 23, ph: 0 }; // close-up, then it turns and jets out of the reef
 }
 function updateEvents(dt) {
   if (!st.ev && st.events.length) st.ev = startEvent(st.events.shift().kind);
@@ -1904,11 +1910,11 @@ function updateEvents(dt) {
     if (e.bubT <= 0) { e.bubT = .04; const sx = g.x - e.dir * e.L * .5; if (sx > -80 && sx < W + 80) for (let k = 0; k < 3; k++) { const b = spawnBubble(sx + (Math.random() - .5) * 16, g.y + (Math.random() - .5) * e.L * .05, k === 0, k > 0); b.vx = -e.dir * (50 + Math.random() * 110) * U; } }
   }
   if (e.kind === 'kraken') {
-    // after its visit the octopus stays and roams the reef; a loud class scares it away
+    // after the close-up the octopus leaves the reef; a loud class scares it away early
     if (st.status === 'loud') e.scared = true;
-    if (e.t >= e.dur || (e.scared && (e.t < 8.6 || e.t > 16.6))) { octoFromVisit(e); st.ev = null; return; }
+    if (e.t < e.dur && e.scared && (e.t < 8.6 || e.t > 16.6)) { octoFromVisit(e); st.ev = null; return; }
   }
-  if (e.kind === 'inkpass' && !e.splat && !e.noSplat && e.t >= 8.3) { e.splat = true; const p = inkPassPose(7.8); st.veil = makeVeil(p.x, p.y + p.u * .3); }
+  if (e.kind === 'inkpass' && !e.splat && !e.noSplat && e.t >= IP.ink) { e.splat = true; const p = inkPassPose(IP.up + .2); st.veil = makeVeil(p.x, p.y + p.u * .3); }
   if (e.kind === 'diver') {
     e.dt = dt;
     if (e.t >= 5 && e.t < 15) wipeVeil(e.t - 5);
@@ -1946,7 +1952,7 @@ function drawVisitorBehindReef(g) {
   }
   else if (e.kind === 'inkpass') {
     const p = inkPassPose(e.t); p.green = true;
-    if (e.fromOcto && e.t < 6.9) { const k = sm((e.t - 6) / .9), f = e.fromOcto; p.rot = lerp(f.rot, p.rot, k); p.yaw = lerp(f.yaw, p.yaw, k); p.spread = lerp(f.spread, p.spread, k); }
+    if (e.fromOcto && e.t < IP.mid + .9) { const k = sm((e.t - IP.mid) / .9), f = e.fromOcto; p.rot = lerp(f.rot, p.rot, k); p.yaw = lerp(f.yaw, p.yaw, k); p.spread = lerp(f.spread, p.spread, k); }
     drawOcto(g, p, e.t);
   }
 }
@@ -2621,41 +2627,59 @@ function krakenPose(t) {
     rot = SW * .45 * a; yaw = KEYE.phi * k - SW * .3 * a;
     const [e0x, e0y] = eyeAt(0, uC), ex = lerp(bx + e0x, W / 2, k), ey = lerp(by + e0y, H / 2, k);
     const [eux, euy] = eyeAt(yaw, u); x = ex - eux; y = ey - euy;
-  } else if (t < 18.8) {                                    // turn back into the side pose
-    const k = sm((t - 16.6) / 2.2); rot = SW * k; yaw = -SW * k; spread = 1 - k; jet = (t - 16.6) * k;
-  } else {                                                  // jet off to the right
-    const k = (t - 18.8) / 4.2, kk = Math.pow(k, 1.6);
-    x = lerp(C.x, W + uC * 6, kk); y = lerp(C.y, H * .34, sm(k)); jet = 2.2 + (t - 18.8);
+  } else {                                                  // continue from where the close-up ended
+    const yw0 = -SW * .3, [e0x, e0y] = eyeAt(0, uC), [e1x, e1y] = eyeAt(yw0, uC), X0 = W * .66 + e0x - e1x, Y0 = C.y + e0y - e1y;
+    if (t < 18.8) {                                         // turn back into the side pose
+      const k = sm((t - 16.6) / 2.2); rot = lerp(SW * .45, SW, k); yaw = lerp(yw0, -SW, k); spread = 1 - k; jet = (t - 16.6) * k; x = X0; y = Y0;
+    } else {                                                // and jet off to the right, out of the reef
+      const k = Math.min(1, (t - 18.8) / 4.2), kk = Math.pow(k, 1.6);
+      x = lerp(X0, W + uC * 6, kk); y = lerp(Y0, H * .34, sm(k)); jet = 2.2 + (t - 18.8);
+    }
   }
   let blink = 0;
   for (const tb of [12.1, 13.3]) { const b = (t - tb) / .7; if (b > 0 && b < 1) blink = Math.max(blink, Math.sin(Math.PI * b)); }
   return { x, y, u, rot, yaw, spread, look, blink, jet };
 }
 function drawKraken(g, e) { drawOcto(g, krakenPose(e.t), e.t); }
-/* ---------- Second octopus: swims through and squirts ink onto the glass; a diver cleans it ---------- */
+/* ---------- Second octopus: swims through and squirts ink onto the glass; a diver cleans it ----------
+   It comes in from the left and swims over to the right side, turns, swims to the left side, turns again,
+   swims to the middle, rises up facing the class, squirts its ink onto the glass, then turns and speeds out of the reef. */
+const IP = { right: 7, turn1: 9, left: 15, turn2: 17, mid: 21, up: 22.4, ink: 23.1, side: 24.6, dur: 29 };
 function inkPassPose(t) {
-  const uC = Math.min(W, H) * .12, C = { x: W * .5, y: H * .42 }, SW = Math.PI / 2;
-  let x = C.x, y = C.y, rot = SW, yaw = -SW, spread = 0, jet = 0;
-  if (t < 6) {                                              // jets in from the left
-    const k = t / 6, kk = sm(k) * .85 + .15 * k - .03 * Math.sin(k * Math.PI * 6);
-    x = lerp(-uC * 4, C.x, sm(kk)); y = lerp(H * .32, C.y, sm(k)); jet = t;
-  } else if (t < 7.6) {                                     // stops in the middle and turns to the class
-    const k = sm((t - 6) / 1.6); rot = SW * (1 - k); yaw = -SW * (1 - k); spread = k; jet = 6 + (t - 6) * (1 - k);
-  } else if (t < 8.3) {                                     // squeezes its mantle: ink!
-    rot = 0; yaw = 0; spread = 1 - .5 * sm((t - 7.6) / .5);
-  } else if (t < 10) {                                      // turns back into the side pose
-    const k = sm((t - 8.3) / 1.7); rot = SW * k; yaw = -SW * k; spread = .5 * (1 - k); jet = (t - 8.3) * k;
-  } else {                                                  // and jets off to the right
-    const k = (t - 10) / 6;
-    x = lerp(C.x, W + uC * 6, Math.pow(k, 1.6)); y = lerp(C.y, H * .3, sm(k)); jet = 1.7 + (t - 10);
+  const uC = Math.min(W, H) * .12, C = { x: W * .5, y: H * .42 }, SW = Math.PI / 2, xR = W * .8, xL = W * .2;
+  let x = C.x, y = C.y, rot = SW, yaw = -SW, spread = 0, jet = t;
+  const swim = k => { const kk = sm(k) * .85 + .15 * k - .03 * Math.sin(k * Math.PI * 6); return sm(kk); }; // pulsing strokes
+  const turn = (k, a, b) => { // a turn in depth: halfway through it faces the class, arms opening a little
+    rot = lerp(a, b, k); yaw = lerp(-a, -b, k); spread = .45 * Math.sin(Math.PI * k);
+  };
+  const bob = Math.sin(t * .9) * 8 * U;
+  if (t < IP.right) {                                       // jets in from the left, over to the right side
+    const k = t / IP.right; x = lerp(-uC * 4, xR, swim(k)); y = lerp(H * .32, C.y, sm(k)) + bob * sm(k);
+  } else if (t < IP.turn1) {                                // turns round
+    const k = sm((t - IP.right) / (IP.turn1 - IP.right)); turn(k, SW, -SW); x = xR + Math.sin(k * Math.PI) * uC * .3; y = C.y + bob;
+  } else if (t < IP.left) {                                 // swims over to the left side
+    const k = (t - IP.turn1) / (IP.left - IP.turn1); rot = -SW; yaw = SW; x = lerp(xR, xL, swim(k)); y = C.y + bob;
+  } else if (t < IP.turn2) {                                // turns round again
+    const k = sm((t - IP.left) / (IP.turn2 - IP.left)); turn(k, -SW, SW); x = xL - Math.sin(k * Math.PI) * uC * .3; y = C.y + bob;
+  } else if (t < IP.mid) {                                  // and swims to the middle, slowing down
+    const k = (t - IP.turn2) / (IP.mid - IP.turn2); x = lerp(xL, C.x, sm(swim(k))); y = C.y + bob * (1 - sm(k));
+  } else if (t < IP.up) {                                   // rises up and faces the class
+    const k = sm((t - IP.mid) / (IP.up - IP.mid)); rot = SW * (1 - k); yaw = -SW * (1 - k); spread = k; y = C.y - k * uC * .35;
+  } else if (t < IP.ink) {                                  // squeezes its mantle: ink!
+    rot = 0; yaw = 0; spread = 1 - .5 * sm((t - IP.up) / .5); y = C.y - uC * .35;
+  } else if (t < IP.side) {                                 // turns back into the side pose
+    const k = sm((t - IP.ink) / (IP.side - IP.ink)); rot = SW * k; yaw = -SW * k; spread = .5 * (1 - k); y = C.y - uC * .35;
+  } else {                                                  // and speeds up, out of the reef to the right
+    const d = t - IP.side, k = Math.min(1, d / (IP.dur - IP.side));
+    x = lerp(C.x, W + uC * 6, Math.pow(k, 2.2)); y = lerp(C.y - uC * .35, H * .28, sm(k)); jet = t + d * d * .6; // strokes get faster
   }
   return { x, y, u: uC, rot, yaw, spread, look: 0, blink: 0, jet };
 }
 function drawInkPass(g, e) { // the octopus itself swims with the other visitors, this is the ink cloud
   // the ink cloud rushes towards the glass
-  const k = (e.t - 7.8) / .8;
+  const k = (e.t - IP.up - .2) / .8;
   if (k > 0 && k < 1) {
-    const p = inkPassPose(7.8), R = lerp(p.u * .6, Math.hypot(W, H) * .75, sm(k)), a = Math.min(1, k * 4) * (1 - sm((k - .6) / .4));
+    const p = inkPassPose(IP.up + .2), R = lerp(p.u * .6, Math.hypot(W, H) * .75, sm(k)), a = Math.min(1, k * 4) * (1 - sm((k - .6) / .4));
     const r = rng(11);
     for (let i = 0; i < 9; i++) {
       const ang = i * 2.4, d = i ? R * .35 * (.5 + r() * .5) : 0, cx = p.x + Math.cos(ang) * d, cy = p.y + p.u * .3 + Math.sin(ang) * d * .8, rr = R * (i ? .55 + r() * .3 : .8);
@@ -2852,7 +2876,7 @@ function updateOcto(dt) {
   if (!o.green && o.state !== 'flee' && o.life >= 2 * S.sharkSeconds) { octoStartle(o, false, true); }
   // the green octopus: at HaiZeit 28 it swims to the middle and inks the glass
   if (o.goInk && o.state !== 'flee') { o.state = 'swim'; o.glide = true; o.tx = W * .5; o.ty = H * .42;
-    if (Math.hypot(o.x - W * .5, o.y - H * .42) < o.u * .6 && !st.ev) { const e = startEvent('inkpass'); e.t = 6; e.green = true; e.fromOcto = { rot: o.rot, yaw: o.yaw, spread: o.spread }; st.ev = e; st.octo = null; return; } }
+    if (Math.hypot(o.x - W * .5, o.y - H * .42) < o.u * .6 && !st.ev) { const e = startEvent('inkpass'); e.t = IP.mid; e.green = true; e.fromOcto = { rot: o.rot, yaw: o.yaw, spread: o.spread }; st.ev = e; st.octo = null; return; } }
   let trot = 0, tyaw = 0, tsp = 1;
   if (o.state === 'hover') {
     o.y += Math.sin(o.t * 1.3) * 6 * U * dt; o.wait -= dt;
@@ -3506,9 +3530,9 @@ const VIS_META = {
   wh:   { nm: 'Wale', rnm: 'Wal', sub: 'ab hier statt weißer Haie', rsub: 'ein Wal', col: '#2f5d8a' },
   tur:  { nm: 'Schildkröte', sub: 'groß, schwimmt langsam und majestätisch', col: '#6b8f3a' },
   sub:  { nm: 'U-Boot', sub: 'fährt von links durchs Riff', col: '#5c6b70' },
-  kr:   { nm: 'Kraken', sub: 'schwimmt zum Bildschirm', col: '#ef6a1f' },
+  kr:   { nm: 'Kraken', sub: 'schwimmt zum Bildschirm und verlässt dann das Riff', col: '#ef6a1f' },
   near: { nm: 'U-Boot ganz nah', sub: 'von rechts, Blick in die Fenster', col: '#c9a23a' },
-  gr:   { nm: 'Grüner Kraken', sub: 'schwimmt hin und her, spritzt nach 3 Boni Tinte an die Scheibe, 2 Boni später ist sie wieder sauber', rsub: 'spritzt Tinte, 2 Boni später ist die Scheibe wieder sauber', col: '#4caf50' },
+  gr:   { nm: 'Grüner Kraken', sub: 'schwimmt hin und her, richtet sich in der Mitte auf, spritzt Tinte an die Scheibe und flitzt davon, 2 Boni später ist sie wieder sauber', rsub: 'spritzt Tinte, 2 Boni später ist die Scheibe wieder sauber', col: '#4caf50' },
   ink:  { nm: 'Tinte', sub: 'grüner Kraken spritzt an die Scheibe', col: '#2b2b3a' },
   dv:   { nm: 'Taucher', sub: 'putzt die Scheibe', col: '#b87333' },
   manta:    { nm: 'Mantarochen', sub: 'gleitet mit langen Flügelschlägen', col: '#3c5167' },
@@ -3528,7 +3552,7 @@ const VIS_DEFAULT = [['ws', 5], ['dol', 3], ['wh', 3], ['tur', 2], ['sub', 2], [
   .concat(GKEYS.map(k => ({ k, gap: 3, on: false, ron: true })));
 const visOn = it => S.rnd ? it.ron : it.on;
 // the green octopus brings its ink and the diver along: they are not listed on their own any more
-const GR_INK = 3, GR_DV = 2, GR_SPAN = GR_INK + GR_DV, VIS_HIDDEN = ['ink', 'dv'];
+const GR_INK = 0, GR_DV = 2, GR_SPAN = GR_INK + GR_DV, VIS_HIDDEN = ['ink', 'dv'];
 function normVis(v) {
   if (!Array.isArray(v)) return null;
   const seen = new Set(), out = [];
@@ -3897,10 +3921,10 @@ $('#btnResetYes').addEventListener('click', () => { resetRound(); $('#resetConfi
 const seqOv = $('#seqOverlay');
 const KIND_COL = { shark: '#8fa3b0', bigshark: '#c9d6de', whale: '#2f5d8a', roam: '#9bd59e' };
 // how long each visitor stays on screen (s); the next Bonus only starts counting once it has left
-const VIS_DUR = { dolphins: 22, turtle: 40, shark: 18, bigshark: 45, whale: 30, sub: 58, subnear: 34, kraken: 16.6, green: 0, roam: 0, ink: 16, diver: 21 };
+const VIS_DUR = { dolphins: 22, turtle: 40, shark: 18, bigshark: 45, whale: 30, sub: 58, subnear: 34, kraken: 23 / .7, green: 0, roam: 0, ink: IP.dur, diver: 21 };
 function seqTimes() { // seconds after the start at which Bonus n's visitor appears, if it stays quiet all the time
   const q = seq(), H = S.sharkSeconds, at = [0]; let t = 0;
-  for (let n = 1; n <= q.len; n++) { const k = n > 1 ? seqKind(n - 1, q) : null; t += n === 1 ? H : Math.max(H, k === 'kraken' ? VIS_DUR.kraken + 2 * H + 6 : VIS_DUR[k] || (GV.has(k) ? GV.dur(k) : 0)); at[n] = t; } // the octopus stays 2 Boni
+  for (let n = 1; n <= q.len; n++) { const k = n > 1 ? seqKind(n - 1, q) : null; t += n === 1 ? H : Math.max(H, VIS_DUR[k] || (GV.has(k) ? GV.dur(k) : 0)); at[n] = t; } // the octopus stays 2 Boni
   return { at, end: t + (VIS_DUR[seqKind(q.len, q)] || (GV.has(seqKind(q.len, q)) ? GV.dur(seqKind(q.len, q)) : 0)) };
 }
 function fmtDur(sec) {
@@ -3945,6 +3969,7 @@ function visUpdate() {
   const w = [];
   if (!S.rnd && q.ink && q.gr && q.ink < q.gr) w.push('Die Tinte kommt vor dem grünen Kraken: dann schwimmt ein grüner Kraken extra vorbei, und der grüne Kraken bleibt danach bis zur nächsten Runde.');
   if (!S.rnd && q.dv && (!q.ink || q.dv < q.ink)) w.push('Der Taucher kommt vor der Tinte: dann ist die Scheibe noch sauber, und statt des Tauchers kommt ein Wal oder Hai.');
+  const allOn = v.every(visOn); $('#btnVisAll').textContent = allOn ? 'Alle Besucher abwählen' : 'Alle Besucher anwählen';
   $('#seqWarn').hidden = !w.length; $('#seqWarn').textContent = w.join(' ');
   tlRender(q, T);
 }
@@ -3979,6 +4004,8 @@ $('#visList').addEventListener('click', e => {
   const b = e.target.closest('.vis-gap button'); if (!b) return; const row = b.closest('.vis-row'), it = S.vis.find(x => x.k === row.dataset.k);
   it.gap = clamp(it.gap + +b.dataset.d, 1, 99); visChanged();
 });
+// one button: all visitors on, or all off (in the mode that is active)
+$('#btnVisAll').addEventListener('click', () => { const on = !S.vis.every(visOn); S.vis.forEach(it => { if (S.rnd) it.ron = on; else it.on = on; }); visChanged(); });
 // random mode switch and its Boni range
 $('#rndOn').addEventListener('change', e => { S.rnd = e.target.checked; visChanged(true); });
 const rndSet = (k, val) => { S[k] = clamp(Math.round(val) || 1, 1, 99); if (k === 'rMin' && S.rMax < S.rMin) S.rMax = S.rMin; if (k === 'rMax' && S.rMin > S.rMax) S.rMin = S.rMax; };
