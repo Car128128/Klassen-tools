@@ -73,6 +73,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 details summary { cursor: pointer; font-weight: 600; font-size: 12.5px; }
 details[open] summary { margin-bottom: 8px; }
 details .row + .row { margin-top: 10px; }
+#pauseNote { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); background: rgba(0,0,0,0.75); color: #fff; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; pointer-events: none; }
+#pauseNote[hidden] { display: none; }
 #showPanel {
   position: fixed;
   top: calc(10px + env(safe-area-inset-top, 0px));
@@ -145,11 +147,11 @@ details .row + .row { margin-top: 10px; }
 
   <div class="btns">
     <button id="micBtn" class="primary">Mikrofon starten</button>
-    <button id="tlBtn">Zeitstrahl</button>
+    <button id="pauseBtn">Pause</button>
     <button id="restartBtn">Neu starten</button>
-    <button id="fsBtn">Vollbild</button>
-    <button id="hideBtn">Regler ausblenden</button>
+    <button id="stopBtn">Stopp</button>
   </div>
+  <div class="hint">Tippen auf die Bühne blendet die Regler aus und wieder ein. Stopp führt zurück zum Startbildschirm.</div>
   <div id="micStatus">Mikrofon aus. Zum Testen Leertaste halten oder Testlautstärke nutzen.</div>
 
   <div class="row">
@@ -158,16 +160,12 @@ details .row + .row { margin-top: 10px; }
     <div class="hint">Nach jeder Runde kommt die nächste Szene. Eine Auswahl hier startet sofort neu.</div>
   </div>
 
-  <div class="row">
-    <label for="tInput">Zeit t <output id="tOut">–</output></label>
-    <div class="tline"><input id="tInput" type="number" min="0" max="10" step="0.1" placeholder="auto" inputmode="decimal"> <span>s</span> <button id="tAuto" type="button">auto</button></div>
-    <div class="hint">Abstand zwischen zwei Ameisen (0 bis 10 s, 0 = so schnell wie möglich). Leer = aus dem Zeitstrahl. Ein fester Wert lässt den Zeitstrahl entsprechend schneller oder langsamer ablaufen.</div>
-  </div>
 
   <div class="row">
     <label for="speedSlider">Zeitraffer <output id="speedOut">1×</output></label>
     <input id="speedSlider" type="range" min="1" max="50" step="1" value="1">
     <div class="hint">Beschleunigt Ankunft und Laufen der Ameisen.</div>
+    <div class="stats" style="margin-top:4px"><span>Die Szene dauert noch <b id="leftOut">–</b></span></div>
   </div>
 
   <div class="row">
@@ -178,7 +176,7 @@ details .row + .row { margin-top: 10px; }
   <div class="row">
     <label for="thrSlider">Schwellenwert <output id="thrOut">60 %</output></label>
     <input id="thrSlider" type="range" min="5" max="100" step="1" value="60">
-    <div class="hint">Schwarze Linie im Lautstärkebalken links.</div>
+    <div class="hint">Schwarze Linie im Lautstärkebalken oben links.</div>
   </div>
 
   <div class="stats">
@@ -191,7 +189,7 @@ details .row + .row { margin-top: 10px; }
   <div class="stats">
     <span>Eine Runde dauert <b id="durOut">–</b></span>
   </div>
-  <div class="hint">Gerechnet mit Zeitstrahl, Zeit t und Zeitraffer, bis zum Ende des Finales. Lärm, Einstürze und ein sehr kleines t verlängern sie.</div>
+  <div class="hint">Gerechnet mit Zeitstrahl und Zeitraffer, bis zum Ende des Finales. Lärm und Einstürze verlängern sie.</div>
 
   <details>
     <summary>Weitere Einstellungen</summary>
@@ -219,6 +217,7 @@ details .row + .row { margin-top: 10px; }
   </details>
 </section>
 <button id="showPanel" hidden>Regler</button>
+<div id="pauseNote" hidden>Pausiert</div>
 
 <div id="intro" role="dialog" aria-labelledby="introTitle">
   <div class="intro-inner">
@@ -226,7 +225,7 @@ details .row + .row { margin-top: 10px; }
     <h1 id="introTitle">Lärmeisen</h1>
     <ol class="intro-rules">
       <li><b class="n">1</b><span>Solange es leise ist, kommen Ameisen auf die Bühne und bauen gemeinsam etwas Großes.</span></li>
-      <li><b class="n">2</b><span>Wird es lauter, kommt Wind auf: Alles schwankt, einzelne Ameisen purzeln herunter oder werden weggeweht. Der Balken links zeigt, wie laut ihr seid.</span></li>
+      <li><b class="n">2</b><span>Wird es lauter, kommt Wind auf: Alles schwankt, einzelne Ameisen purzeln herunter oder werden weggeweht. Der Balken oben links zeigt, wie laut ihr seid.</span></li>
       <li><b class="n">3</b><span>Bleibt es zu lange über der schwarzen Linie, fallen Ameisen herunter, und alles kann einstürzen.</span></li>
       <li><b class="n">4</b><span>Wenn alles fertig ist, wartet eine Überraschung auf euch.</span></li>
     </ol>
@@ -239,7 +238,7 @@ details .row + .row { margin-top: 10px; }
       <div class="hint">Alle sitzen 5 Sekunden so still wie im Unterricht. Dieses Grundrauschen zählt danach als „leise“.</div>
     </div>
     <div class="intro-opts">
-      <label><input type="checkbox" id="introHide" checked> Regler ausblenden (Taste H)</label>
+      <label><input type="checkbox" id="introHide" checked> Regler ausblenden (Tippen auf die Bühne)</label>
       <label><input type="checkbox" id="introFs" checked> Vollbild</label>
       <label>Erste Szene <select id="introScene" class="scene-sel" style="width:auto"><option value="park">Park mit Drachen</option><option value="rocket">Raketenstart</option></select></label>
     </div>
@@ -290,11 +289,6 @@ details .row + .row { margin-top: 10px; }
     el.addEventListener("input", upd); upd();
   }
   S.tFix = null;   // fixed ant interval in seconds (null = from timeline)
-  const tInput = document.getElementById("tInput");
-  const readT = () => { const v = parseFloat(String(tInput.value).replace(",", ".")); S.tFix = isFinite(v) ? Math.min(10, Math.max(0, v)) : null; };
-  tInput.addEventListener("input", readT);
-  tInput.addEventListener("change", () => { readT(); if (S.tFix !== null) tInput.value = S.tFix; });
-  document.getElementById("tAuto").addEventListener("click", () => { tInput.value = ""; readT(); });
   bindSlider("speedSlider", "speedOut", v => S.speed = v, v => v + "×");
   bindSlider("thrSlider", "thrOut", v => S.thr = v / 100, v => v + " %");
   bindSlider("partSlider", "partOut", v => S.partTime = v, v => fmt(v) + " s");
@@ -1161,7 +1155,7 @@ details .row + .row { margin-top: 10px; }
     W = window.innerWidth; H = window.innerHeight;
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     groundY = H - Math.max(28, H * 0.06);
-    leftEdge = BAR_X + BAR_W + 24;
+    leftEdge = 24;   // the volume bar sits in the top left corner now
     size = Math.max(120, Math.min(groundY * 0.86, (W - leftEdge - 20) * 0.95));
     cx = leftEdge + (W - leftEdge) / 2;
     L = R * size * 1.5;
@@ -1782,13 +1776,21 @@ details .row + .row { margin-top: 10px; }
     crashes = 0; $("crashOut").textContent = "0"; message = null;
   });
   $("sceneSel").addEventListener("change", () => { if (intro.hidden) $("restartBtn").click(); });
-  $("fsBtn").addEventListener("click", () => {
-    try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
-  });
   const panel = $("panel"), showBtn = $("showPanel");
-  const setPanel = (vis) => { panel.hidden = !vis; showBtn.hidden = vis; };
-  $("hideBtn").addEventListener("click", () => setPanel(false));
-  showBtn.addEventListener("click", () => setPanel(true));
+  const setPanel = (vis) => { panel.hidden = !vis; showBtn.hidden = true; };
+  // tapping the stage shows or hides the controls
+  cv.addEventListener("click", () => { if (intro.hidden && tlModal.hidden) setPanel(panel.hidden); });
+  let paused = false;
+  function setPause(on) { paused = on; $("pauseBtn").textContent = on ? "Weiter" : "Pause"; $("pauseNote").hidden = !on; }
+  $("pauseBtn").addEventListener("click", () => setPause(!paused));
+  // stop: everything goes, back to the start screen for a fresh start
+  $("stopBtn").addEventListener("click", () => {
+    setPause(false);
+    $("restartBtn").click();
+    ants = []; scene.stage = "intro"; crashes = 0; $("crashOut").textContent = "0";
+    setPanel(false); intro.hidden = false; $("introStart").focus();
+    try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+  });
   window.addEventListener("keydown", (e) => {
     if (e.code === "Space") { spaceHeld = true; e.preventDefault(); }
     if ((e.key === "h" || e.key === "H") && intro.hidden) setPanel(panel.hidden);
@@ -1913,8 +1915,7 @@ details .row + .row { margin-top: 10px; }
     });
   }
   function openTimeline() { draft = JSON.parse(JSON.stringify(TL)); renderTimeline(); tlModal.hidden = false; drawNow(); $("tlClose").focus(); }
-  function closeTimeline() { tlModal.hidden = true; (intro.hidden ? $("tlBtn") : $("introTl")).focus(); }
-  $("tlBtn").addEventListener("click", openTimeline);
+  function closeTimeline() { tlModal.hidden = true; if (!intro.hidden) $("introTl").focus(); }
   $("tlClose").addEventListener("click", closeTimeline);
   tlModal.addEventListener("click", (e) => { if (e.target === tlModal) closeTimeline(); });
   tlModal.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTimeline(); e.stopPropagation(); });
@@ -1997,22 +1998,23 @@ details .row + .row { margin-top: 10px; }
   }
 
   function drawBar(aboveTime) {
-    const top = 24, bottom = groundY, h = bottom - top;
-    const g = ctx.createLinearGradient(0, bottom, 0, top);
+    // horizontal volume bar in the top left corner
+    const x0 = BAR_X, y0 = 18, w = Math.max(160, Math.min(W * 0.32, (groundY - 24) / 2)), hh = BAR_W;
+    const g = ctx.createLinearGradient(x0, 0, x0 + w, 0);
     g.addColorStop(0, "#2fb350"); g.addColorStop(0.5, "#f2c230"); g.addColorStop(0.8, "#f07b2a"); g.addColorStop(1, "#e0322b");
-    ctx.globalAlpha = 0.13; ctx.fillStyle = g; roundRect(BAR_X, top, BAR_W, h, 6); ctx.fill();
+    ctx.globalAlpha = 0.13; ctx.fillStyle = g; roundRect(x0, y0, w, hh, 6); ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.save(); roundRect(BAR_X, top, BAR_W, h, 6); ctx.clip();
-    ctx.fillStyle = g; ctx.fillRect(BAR_X, bottom - h * level, BAR_W, h * level);
+    ctx.save(); roundRect(x0, y0, w, hh, 6); ctx.clip();
+    ctx.fillStyle = g; ctx.fillRect(x0, y0, w * level, hh);
     ctx.restore();
-    const ty = bottom - h * S.thr;
+    const tx = x0 + w * S.thr;
     ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(BAR_X - 6, ty); ctx.lineTo(BAR_X + BAR_W + 6, ty); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(tx, y0 - 6); ctx.lineTo(tx, y0 + hh + 6); ctx.stroke();
     ctx.fillStyle = "#000";
-    ctx.beginPath(); ctx.moveTo(BAR_X + BAR_W + 6, ty); ctx.lineTo(BAR_X + BAR_W + 13, ty - 5); ctx.lineTo(BAR_X + BAR_W + 13, ty + 5); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(tx, y0 + hh + 6); ctx.lineTo(tx - 5, y0 + hh + 13); ctx.lineTo(tx + 5, y0 + hh + 13); ctx.fill();
     if (aboveTime > 0) {
-      ctx.font = "600 11px system-ui, sans-serif"; ctx.fillStyle = "#c62828";
-      ctx.fillText(fmt(aboveTime) + " s", BAR_X + BAR_W + 16, ty + 4);
+      ctx.font = "600 11px system-ui, sans-serif"; ctx.fillStyle = "#c62828"; ctx.textAlign = "center";
+      ctx.fillText(fmt(aboveTime) + " s", tx, y0 + hh + 26); ctx.textAlign = "left";
     }
   }
   function roundRect(x, y, w, h, r) {
@@ -2081,6 +2083,7 @@ details .row + .row { margin-top: 10px; }
   const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return a + d * k; };
 
   function frame(now) {
+    if (paused) { last = now; requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const sdt = dt * S.speed;
 
@@ -2179,7 +2182,11 @@ details .row + .row { margin-top: 10px; }
       }
     }
     const shown = tgts.length ? tgts.map(o => antInterval(o) / tRate) : [];
-    $("tOut").textContent = shown.length ? shown.map(v => fmt(v) + " s").join(" / ") : "–";
+    {
+      // how long the current scene still runs (building plus finale)
+      const left = scene.stage === "build" ? Math.max(0, tlEnd() * 60 - scene.clock) / S.speed + cur.finaleSec : scene.stage === "intro" ? -1 : 0;
+      $("leftOut").textContent = left < 0 ? "–" : left === 0 ? "nur noch das Finale" : fmtDur(left);
+    }
     $("clockOut").textContent = fmt(scene.clock / 60);
     $("endOut").textContent = tlEnd();
     durAcc -= dt;
