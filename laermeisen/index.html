@@ -79,9 +79,12 @@ details .row + .row { margin-top: 10px; }
   position: fixed;
   top: calc(10px + env(safe-area-inset-top, 0px));
   right: calc(10px + env(safe-area-inset-right, 0px));
-  opacity: 0.35;
+  width: 40px; height: 40px; padding: 0; border-radius: 50%;
+  font-size: 20px; line-height: 1; opacity: 0.5;
 }
 #showPanel:hover, #showPanel:focus-visible { opacity: 1; }
+#panel h1 { display: flex; justify-content: space-between; align-items: center; }
+#hidePanel { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; }
 #tlModal {
   position: fixed; inset: 0; z-index: 20; background: rgba(20,24,22,0.28);
   display: grid; place-items: center;
@@ -137,13 +140,12 @@ details .row + .row { margin-top: 10px; }
 .intro-btns { justify-content: center; align-items: center; }
 @media (max-width: 520px) { .tl-grid { grid-template-columns: 84px minmax(0, 1fr); } }
 </style>
-</head>
-<body>
+</head><body>
 
 <canvas id="stage" aria-label="Bühne mit Ameisen, die einen Baum bauen"></canvas>
 
 <section id="panel" aria-label="Einstellungen">
-  <h1>Lärmeisen</h1>
+  <h1>Lärmeisen <button id="hidePanel" aria-label="Einstellungen schließen">✕</button></h1>
 
   <div class="btns">
     <button id="micBtn" class="primary">Mikrofon starten</button>
@@ -151,7 +153,7 @@ details .row + .row { margin-top: 10px; }
     <button id="restartBtn">Neu starten</button>
     <button id="stopBtn">Stopp</button>
   </div>
-  <div class="hint">Tippen auf die Bühne blendet die Regler aus und wieder ein. Stopp führt zurück zum Startbildschirm.</div>
+  <div class="hint">⚙ oben rechts öffnet die Einstellungen, ✕ schließt sie. Ohne Mikrofon macht schnelles Tippen auf die Bühne Wind: je schneller, desto stärker. Stopp führt zurück zum Startbildschirm.</div>
   <div id="micStatus">Mikrofon aus. Zum Testen Leertaste halten oder Testlautstärke nutzen.</div>
 
   <div class="row">
@@ -179,6 +181,11 @@ details .row + .row { margin-top: 10px; }
     <div class="hint">Schwarze Linie im Lautstärkebalken oben links.</div>
   </div>
 
+  <div class="row">
+    <label for="swaySlider">Schwanken im Wind <output id="swayOut">100 %</output></label>
+    <input id="swaySlider" type="range" min="0" max="500" step="10" value="100">
+  </div>
+
   <div class="stats">
     <span><span id="objOut">Baum</span>: <b id="countOut">0</b> / <b id="totalOut">0</b></span>
     <span>Einstürze: <b id="crashOut">0</b></span>
@@ -194,16 +201,13 @@ details .row + .row { margin-top: 10px; }
   <details>
     <summary>Weitere Einstellungen</summary>
     <div class="row">
-      <label for="partSlider">Ameisen fallen nach <output id="partOut">0,5 s</output></label>
-      <input id="partSlider" type="range" min="0.1" max="5" step="0.1" value="0.5">
+      <label for="ignSlider">Kurze Geräusche ignorieren bis <output id="ignOut">0,4 s</output></label>
+      <input id="ignSlider" type="range" min="0" max="2" step="0.1" value="0.4">
     </div>
     <div class="row">
-      <label for="dropSlider">Anteil, der fällt <output id="dropOut">40 %</output></label>
-      <input id="dropSlider" type="range" min="10" max="90" step="5" value="40">
-    </div>
-    <div class="row">
-      <label for="crashSlider">Einsturz nach <output id="crashTimeOut">0,6 s</output></label>
-      <input id="crashSlider" type="range" min="0.1" max="8" step="0.1" value="0.6">
+      <label for="stepSlider">Ameisen, die je Stufe fallen <output id="stepOut">5 %</output></label>
+      <input id="stepSlider" type="range" min="1" max="20" step="1" value="5">
+      <div class="hint">Ab 80 % des Schwellenwerts fällt dieser Anteil, bei 85, 90 und 95 % jeweils noch einmal. Bei 100 % stürzt alles ein.</div>
     </div>
     <div class="row">
       <label for="sensSlider">Mikrofon-Empfindlichkeit <output id="sensOut">50 %</output></label>
@@ -216,7 +220,7 @@ details .row + .row { margin-top: 10px; }
     </div>
   </details>
 </section>
-<button id="showPanel" hidden>Regler</button>
+<button id="showPanel" hidden aria-label="Einstellungen öffnen">⚙</button>
 <div id="pauseNote" hidden>Pausiert</div>
 
 <div id="intro" role="dialog" aria-labelledby="introTitle">
@@ -238,9 +242,9 @@ details .row + .row { margin-top: 10px; }
       <div class="hint">Alle sitzen 5 Sekunden so still wie im Unterricht. Dieses Grundrauschen zählt danach als „leise“.</div>
     </div>
     <div class="intro-opts">
-      <label><input type="checkbox" id="introHide" checked> Regler ausblenden (Tippen auf die Bühne)</label>
+      <label><input type="checkbox" id="introHide" checked> Regler ausblenden (⚙ oben rechts öffnet sie)</label>
       <label><input type="checkbox" id="introFs" checked> Vollbild</label>
-      <label>Erste Szene <select id="introScene" class="scene-sel" style="width:auto"><option value="park">Park mit Drachen</option><option value="rocket">Raketenstart</option></select></label>
+      <label>Szene <select id="introScene" class="scene-sel" style="width:auto"><option value="park">Park mit Drachen</option><option value="rocket">Raketenstart</option></select></label>
     </div>
     <div class="btns intro-btns">
       <button id="introStart" class="primary">Mit Mikrofon starten</button>
@@ -281,7 +285,7 @@ details .row + .row { margin-top: 10px; }
   const ease = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
   // ---------- settings ----------
-  const S = { t: 4, speed: 1, thr: 0.6, partTime: 0.5, dropShare: 0.4, crashTime: 0.6, sens: 0.5, test: 0 };
+  const S = { t: 4, speed: 1, thr: 0.6, ign: 0.4, step: 0.05, sway: 1, sens: 0.5, test: 0 };
   const fmt = (n, d = 1) => n.toFixed(d).replace(".", ",");
   function bindSlider(id, outId, apply, show) {
     const el = $(id), out = $(outId);
@@ -291,9 +295,9 @@ details .row + .row { margin-top: 10px; }
   S.tFix = null;   // fixed ant interval in seconds (null = from timeline)
   bindSlider("speedSlider", "speedOut", v => S.speed = v, v => v + "×");
   bindSlider("thrSlider", "thrOut", v => S.thr = v / 100, v => v + " %");
-  bindSlider("partSlider", "partOut", v => S.partTime = v, v => fmt(v) + " s");
-  bindSlider("dropSlider", "dropOut", v => S.dropShare = v / 100, v => v + " %");
-  bindSlider("crashSlider", "crashTimeOut", v => S.crashTime = v, v => fmt(v) + " s");
+  bindSlider("swaySlider", "swayOut", v => S.sway = v / 100, v => v + " %");
+  bindSlider("ignSlider", "ignOut", v => S.ign = v, v => fmt(v) + " s");
+  bindSlider("stepSlider", "stepOut", v => S.step = v / 100, v => v + " %");
   bindSlider("sensSlider", "sensOut", v => S.sens = v / 100, v => v + " %");
   bindSlider("testSlider", "testOut", v => S.test = v / 100, v => v + " %");
 
@@ -812,7 +816,29 @@ details .row + .row { margin-top: 10px; }
     for (let i = bits.length - 1; i >= 0; i--) {
       const b = bits[i];
       b.life += dt;
-      if (b.life > b.max || b.x > W + 40 || b.x < -60 || b.y > groundAt(b.x) + (b.kind === "snow" ? 0 : 20)) { bits.splice(i, 1); continue; }
+      if (b.life > b.max || b.x > W + 40 || b.x < -60 || b.y < -40 || b.y > groundAt(b.x) + (b.kind === "snow" ? 0 : 20)) { bits.splice(i, 1); continue; }
+      const fd = 1 - b.life / b.max;
+      if (b.kind === "lava") {
+        b.vy += size * 1.6 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+        ctx.fillStyle = fd > 0.5 ? "#ff8a1e" : "#d8401a"; ctx.beginPath(); ctx.arc(b.x, b.y, L * 0.13 * b.r, 0, TAU); ctx.fill(); continue;
+      }
+      if (b.kind === "bubble") {
+        b.vx *= 1 - Math.min(1, dt * 1.5); b.vy += (-size * 0.12 - b.vy) * Math.min(1, dt * 1.2);
+        b.x += (b.vx + Math.sin(b.life * 5 + b.r * 9) * size * 0.02) * dt; b.y += b.vy * dt;
+        ctx.strokeStyle = "rgba(70,140,200," + (0.75 * Math.min(1, fd * 3)).toFixed(3) + ")"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(b.x, b.y, L * 0.14 * b.r, 0, TAU); ctx.stroke(); ctx.strokeStyle = "#000"; continue;
+      }
+      if (b.kind === "fire") {
+        b.vx *= 1 - Math.min(1, dt * 0.6); b.vy -= size * 0.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+        const q = b.life / b.max;
+        ctx.fillStyle = q < 0.3 ? "rgba(255,214,60,0.9)" : q < 0.65 ? "rgba(255,130,30,0.8)" : "rgba(200,60,30," + (0.7 * fd * 2.5).toFixed(3) + ")";
+        ctx.beginPath(); ctx.arc(b.x, b.y, L * (0.25 + q * 0.9) * b.r, 0, TAU); ctx.fill(); continue;
+      }
+      if (b.kind === "spark") {
+        b.vx *= 1 - Math.min(1, dt * 1.6); b.vy *= 1 - Math.min(1, dt * 1.6); b.vy += size * 0.12 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+        ctx.globalAlpha = Math.min(1, fd * 2); ctx.fillStyle = b.col || "#fbc02d";
+        ctx.beginPath(); ctx.arc(b.x, b.y, L * 0.09 * b.r, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; continue;
+      }
       if (b.kind === "dirt") b.vy += size * 2.2 * dt;
       else if (b.kind === "gold") b.vy -= size * 0.03 * dt;
       else if (b.kind === "snow") {
@@ -1137,11 +1163,501 @@ details .row + .row { margin-top: 10px; }
       ctx.fillStyle = "#000"; ctx.strokeStyle = "#000";
     },
   };
+  // =====================================================================
+  // ---------- scenes 6-10: Dinoland, Bauernhof, Unterwasser, Ritterburg, Jahrmarkt ----------
+  // =====================================================================
+  // slots in separate groups (moving parts may overlap the fixed parts)
+  function groupSlots(frac, xr, yr, inside, dens = 0.9, tries = 32000) {
+    const Rn = R / frac;
+    const pts = poisson([], Rn * dens, tries, () => {
+      const x = rnd(xr[0], xr[1]), y = rnd(Math.max(yr[0], Rn * 0.3), yr[1]);
+      const v = inside(x, y);
+      return v ? (v === true ? { x, y, grp: 0 } : Object.assign({ x, y, grp: 0 }, v)) : null;
+    }, (p, q) => p.grp === q.grp);
+    return finishSlots(pts, Rn);
+  }
+  function inPoly(x, y, P) {
+    let c = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c;
+    }
+    return c;
+  }
+  function spinSlots(slots, test, hx, hy, a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    for (const sl of slots) if (test(sl)) { const dx = sl.x - hx, dy = sl.y - hy; sl.cx = hx + dx * c - dy * s; sl.cy = hy + dx * s + dy * c; sl.rot = a; }
+  }
+  const allAntsOf = (objs) => ants.filter(a => a.slot && objs.includes(a.slot.obj));
+  const placeX = (o, rel, half) => Math.max(leftEdge + o.scale * half, Math.min(W - o.scale * half - 6, cx + size * rel));
+
+  // ---------- scene 6 "Dinoland": volcano, fern, long-necked dinosaur ----------
+  const VOLC_FRAC = 0.7, CRATER = [0, 0.6];
+  const LAVA = [[0.05, 0.56], [0.12, 0.4], [0.1, 0.27], [0.2, 0.08]];
+  const volcSlots = shapeSlots(VOLC_FRAC, [-0.5, 0.5], [0, 0.62], (x, y) => {
+    if (y > 0.53 && Math.abs(x) < 0.07) return false;                                       // crater
+    for (let i = 1; i < LAVA.length; i++) if (segD(x, y, LAVA[i - 1][0], LAVA[i - 1][1], LAVA[i][0], LAVA[i][1]) < 0.022) return false;   // lava channel
+    return y < 0.6 && Math.abs(x) < 0.5 - y * 0.64;
+  });
+  const FERN_FRAC = 0.5;
+  const FERN_A = [0.35, 0.75, 1.15, 1.57, 1.99, 2.39, 2.79];
+  const fernSlots = shapeSlots(FERN_FRAC, [-0.5, 0.5], [0, 0.75], (x, y) => {
+    if (Math.abs(x) < 0.035 && y < 0.2) return true;                                         // stem
+    for (const a of FERN_A) for (let k = 0; k <= 22; k++) {
+      const t = k / 22, len = 0.46 * (1 - Math.abs(a - 1.57) * 0.12);
+      const px = Math.cos(a) * t * len, py = 0.18 + Math.sin(a) * t * len - 0.22 * t * t * Math.abs(Math.cos(a));
+      if (Math.hypot(x - px, y - py) < 0.038 * (1 - t * 0.5)) return true;
+    }
+    return false;
+  });
+  const DINO_FRAC = 0.75;
+  const dinoSlots = shapeSlots(DINO_FRAC, [-0.46, 0.56], [0, 0.95], (x, y) => {
+    if (Math.hypot(x + 0.355, y - 0.895) < 0.014) return false;                              // eye
+    if (((x - 0.05) / 0.26) ** 2 + ((y - 0.42) / 0.14) ** 2 < 1) return true;               // body
+    for (const lx of [-0.13, -0.04, 0.13, 0.22]) if (Math.abs(x - lx) < 0.04 && y < 0.42) return true;   // legs
+    if (segD(x, y, -0.14, 0.48, -0.3, 0.86) < 0.045) return true;                           // long neck
+    if (((x + 0.36) / 0.08) ** 2 + ((y - 0.885) / 0.048) ** 2 < 1) return true;             // head
+    if (segD(x, y, 0.28, 0.44, 0.42, 0.33) < 0.035 || segD(x, y, 0.42, 0.33, 0.54, 0.16) < 0.02) return true;   // tail
+    return false;
+  });
+
+  // ---------- scene 7 "Bauernhof": windmill, barn, cow ----------
+  const MILL_FRAC = 0.95, HUB = [0, 0.68];
+  const millSlots = groupSlots(MILL_FRAC, [-0.42, 0.42], [0, 1.08], (x, y) => {
+    const dx = x - HUB[0], dy = y - HUB[1];
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + k * Math.PI / 2, u = dx * Math.cos(a) + dy * Math.sin(a), v = -dx * Math.sin(a) + dy * Math.cos(a);
+      if (u > 0.035 && u < 0.39 && v > -0.014 && v < (u > 0.1 ? 0.075 : 0.014)) return { grp: 1, blade: true };   // sails
+    }
+    if (Math.hypot(dx, dy) < 0.04) return true;                                              // hub
+    if (Math.abs(x) < 0.035 && y < 0.1) return false;                                        // door
+    if (y < 0.62) return Math.abs(x) < 0.125 - y * 0.07;                                     // tower
+    return y < 0.74 && Math.abs(x) < 0.085 * (1 - (y - 0.62) / 0.14);                        // cap
+  });
+  const BARN_FRAC = 0.55;
+  const barnSlots = shapeSlots(BARN_FRAC, [-0.38, 0.38], [0, 0.82], (x, y) => {
+    if (Math.abs(x) < 0.055 && Math.abs(y - 0.56) < 0.055) return false;                     // hay loft window
+    if (Math.abs(x) < 0.14 && y < 0.33) {                                                     // door with a cross brace
+      const u = x / 0.14, v = y / 0.33 * 2 - 1;
+      return Math.abs(u - v) < 0.22 || Math.abs(u + v) < 0.22 || Math.abs(u) > 0.8 || v > 0.82;
+    }
+    if (y < 0.45) return Math.abs(x) < 0.32;
+    if (y < 0.62) return Math.abs(x) < 0.36 - (y - 0.45) * 0.5;
+    return y < 0.8 && Math.abs(x) < 0.275 * (0.8 - y) / 0.18;
+  });
+  const COW_FRAC = 0.5;
+  const cowSlots = shapeSlots(COW_FRAC, [-0.5, 0.42], [0, 0.7], (x, y) => {
+    if (Math.hypot(x - 0.1, y - 0.46) < 0.07 || Math.hypot(x + 0.1, y - 0.37) < 0.06 || Math.hypot(x - 0.23, y - 0.37) < 0.05) return false;   // spots
+    if (Math.hypot(x + 0.37, y - 0.53) < 0.016) return false;                                // eye
+    if (((x - 0.02) / 0.3) ** 2 + ((y - 0.42) / 0.15) ** 2 < 1) return true;                 // body
+    for (const lx of [-0.2, -0.11, 0.13, 0.22]) if (Math.abs(x - lx) < 0.036 && y < 0.36) return true;   // legs
+    if (((x + 0.35) / 0.09) ** 2 + ((y - 0.5) / 0.075) ** 2 < 1 || Math.hypot(x + 0.42, y - 0.44) < 0.055) return true;   // head, snout
+    if (segD(x, y, -0.33, 0.56, -0.3, 0.65) < 0.016 || segD(x, y, -0.39, 0.56, -0.43, 0.65) < 0.016) return true;        // horns
+    if (segD(x, y, -0.29, 0.54, -0.2, 0.58) < 0.025) return true;                            // ear
+    if (segD(x, y, 0.31, 0.48, 0.36, 0.3) < 0.015 || Math.hypot(x - 0.36, y - 0.28) < 0.032) return true;   // tail
+    return Math.hypot(x - 0.08, y - 0.27) < 0.05;                                            // udder
+  });
+
+  // ---------- scene 8 "Unterwasser": coral, turtle, submarine ----------
+  const CORAL_FRAC = 0.62;
+  const CORAL = [[0, 0, 0, 0.3, 0.05], [0, 0.25, -0.18, 0.5, 0.036], [-0.18, 0.5, -0.22, 0.75, 0.028], [-0.18, 0.5, -0.05, 0.68, 0.025],
+                 [0, 0.3, 0.12, 0.55, 0.036], [0.12, 0.55, 0.25, 0.72, 0.026], [0.12, 0.55, 0.08, 0.86, 0.024], [-0.22, 0.75, -0.3, 0.86, 0.02], [0.25, 0.72, 0.33, 0.8, 0.02]];
+  const coralSlots = shapeSlots(CORAL_FRAC, [-0.36, 0.38], [0, 0.92], (x, y) => {
+    if (y < 0.07 * (1 - (x / 0.22) ** 2)) return true;                                       // rock
+    for (const [ax, ay, bx, by, w] of CORAL) if (segD(x, y, ax, ay, bx, by) < w || Math.hypot(x - bx, y - by) < w * 1.35) return true;
+    return false;
+  });
+  const TURTLE_FRAC = 0.55;
+  const turtleSlots = shapeSlots(TURTLE_FRAC, [-0.5, 0.4], [0, 0.45], (x, y) => {
+    if (Math.hypot(x + 0.42, y - 0.22) < 0.016) return false;                                // eye
+    if (y > 0.12 && (x / 0.3) ** 2 + ((y - 0.12) / 0.29) ** 2 < 1) return true;             // shell
+    if (y > 0.07 && y <= 0.12 && Math.abs(x) < 0.32) return true;                            // rim
+    if (Math.hypot(x + 0.4, y - 0.2) < 0.07 || segD(x, y, -0.28, 0.15, -0.38, 0.19) < 0.04) return true;   // head, neck
+    if (segD(x, y, -0.17, 0.09, -0.25, 0) < 0.036 || segD(x, y, 0.16, 0.09, 0.23, 0) < 0.036) return true;   // flippers
+    return segD(x, y, 0.3, 0.12, 0.38, 0.09) < 0.016;                                        // tail
+  });
+  const SUB_FRAC = 0.7, PROP = [0.5, 0.16];
+  const subSlots = groupSlots(SUB_FRAC, [-0.5, 0.58], [0, 0.56], (x, y) => {
+    if (Math.hypot(x - PROP[0], y - PROP[1]) < 0.065 && (Math.abs(x - PROP[0]) < 0.016 || Math.abs(y - PROP[1]) < 0.016)) return { grp: 1, prop: true };   // propeller
+    for (const px of [-0.25, -0.08, 0.09]) if (Math.hypot(x - px, y - 0.16) < 0.042) return false;   // portholes
+    if ((x / 0.46) ** 2 + ((y - 0.165) / 0.155) ** 2 < 1) return true;                       // hull
+    if (x > -0.08 && x < 0.13 && y > 0.25 && y < 0.4) return true;                           // tower
+    if ((Math.abs(x) < 0.013 && y >= 0.4 && y < 0.53) || (y > 0.505 && y < 0.535 && x > -0.07 && x < 0.013)) return true;   // periscope
+    return segD(x, y, 0.4, 0.17, 0.47, 0.32) < 0.024;                                        // fin
+  });
+
+  // ---------- scene 9 "Ritterburg": castle, knight, dragon ----------
+  const CASTLE_FRAC = 0.68;
+  const castleSlots = shapeSlots(CASTLE_FRAC, [-0.45, 0.45], [0, 0.9], (x, y) => {
+    if ((Math.abs(x) < 0.09 && y < 0.2) || Math.hypot(x, y - 0.2) < 0.09) return false;     // gate
+    for (const tx of [-0.33, 0.33]) {
+      const d = x - tx;
+      if (Math.abs(d) < 0.1) {
+        if (Math.hypot(d, y - 0.47) < 0.032) return false;                                    // tower window
+        if (y < 0.62) return true;                                                            // tower
+        if (y < 0.69) return Math.floor((d + 0.1) / 0.05) % 2 === 0;                          // battlements
+      }
+    }
+    if (Math.abs(x + 0.33) < 0.012 && y < 0.88) return true;                                 // flag pole
+    if (x > -0.32 && x < -0.17 && Math.abs(y - 0.82) < 0.05 * (1 - (x + 0.32) / 0.15)) return { flag: true };
+    if (Math.abs(x) < 0.33 && y < 0.42) return true;                                         // wall
+    return Math.abs(x) < 0.33 && y < 0.49 && Math.floor((x + 0.33) / 0.066) % 2 === 0;       // battlements
+  });
+  const KNIGHT_FRAC = 0.55;
+  const knightSlots = shapeSlots(KNIGHT_FRAC, [-0.3, 0.46], [0, 0.92], (x, y) => {
+    if ((Math.abs(x + 0.04) < 0.036 || Math.abs(x - 0.06) < 0.036) && y < 0.32) return true;   // legs
+    if (x > -0.1 && x < 0.12 && y >= 0.3 && y < 0.6) return true;                            // body armour
+    if (Math.hypot(x - 0.01, y - 0.69) < 0.085) return y < 0.68 || y > 0.71 || x < 0.03;     // helmet with visor slit
+    if (segD(x, y, -0.02, 0.77, -0.13, 0.87) < 0.028) return true;                           // plume
+    if (((x - 0.17) / 0.09) ** 2 + ((y - 0.44) / 0.13) ** 2 < 1) return true;                // shield
+    return segD(x, y, -0.16, 0.28, 0.34, 0.66) < 0.016;                                      // lance
+  });
+  const DRAGON_FRAC = 0.65, WING_P = [0.0, 0.43];
+  const WING = [[0, 0.43], [0.1, 0.84], [0.19, 0.71], [0.27, 0.8], [0.35, 0.57], [0.26, 0.45]];
+  const dragonSlots = groupSlots(DRAGON_FRAC, [-0.46, 0.58], [0, 0.88], (x, y) => {
+    if (inPoly(x, y, WING) && !(Math.hypot(x - 0.15, y - 0.6) < 0.04)) return { grp: 1, wing: true };   // wing
+    if (Math.hypot(x + 0.345, y - 0.635) < 0.014) return false;                              // eye
+    if (((x - 0.05) / 0.24) ** 2 + ((y - 0.32) / 0.13) ** 2 < 1) return true;                // body
+    if ((Math.abs(x + 0.08) < 0.042 || Math.abs(x - 0.17) < 0.046) && y < 0.3) return true;   // legs
+    if (segD(x, y, -0.13, 0.38, -0.26, 0.58) < 0.045) return true;                           // neck
+    if (((x + 0.33) / 0.095) ** 2 + ((y - 0.62) / 0.052) ** 2 < 1) return true;              // head
+    if (segD(x, y, -0.28, 0.66, -0.22, 0.75) < 0.014) return true;                           // horn
+    if (segD(x, y, 0.27, 0.3, 0.42, 0.17) < 0.035 || segD(x, y, 0.42, 0.17, 0.52, 0.24) < 0.02 || inPoly(x, y, [[0.5, 0.2], [0.58, 0.3], [0.49, 0.3]])) return true;   // tail with spike
+    for (let k = 0; k < 4; k++) { const sx = -0.1 + k * 0.08, d = Math.abs(x - sx); if (d < 0.032 && y > 0.4 && y < 0.445 + 0.06 * (1 - d / 0.032) + (k === 0 ? 0.0 : 0)) return true; }   // back spikes
+    return false;
+  });
+
+  // ---------- scene 10 "Jahrmarkt": Ferris wheel, ice cream, balloons ----------
+  const WHEEL_FRAC = 0.95, WHUB = [0, 0.5], WR = 0.36, GON_N = 8;
+  const wheelSlots = groupSlots(WHEEL_FRAC, [-0.42, 0.42], [0, 0.9], (x, y) => {
+    const dx = x - WHUB[0], dy = y - WHUB[1], r = Math.hypot(dx, dy);
+    for (let k = 0; k < GON_N; k++) {                                                         // gondolas hang below the rim
+      const a = k * TAU / GON_N + Math.PI / GON_N, px = WHUB[0] + WR * Math.cos(a), py = WHUB[1] + WR * Math.sin(a);
+      if (Math.abs(x - px) < 0.046 && y < py - 0.012 && y > py - 0.1) return { grp: 2 + k, gond: k, gox: x - px, goy: y - py };
+    }
+    if (Math.abs(r - WR) < 0.021 || r < 0.045) return { grp: 1, wheel: true };               // rim and hub
+    if (r < WR) for (let k = 0; k < GON_N; k++) {                                            // spokes
+      const a = k * TAU / GON_N + Math.PI / GON_N;
+      if (Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) < 0.013 && dx * Math.cos(a) + dy * Math.sin(a) > 0) return { grp: 1, wheel: true };
+    }
+    if (segD(x, y, -0.27, 0, 0, 0.5) < 0.024 || segD(x, y, 0.27, 0, 0, 0.5) < 0.024 || (y < 0.035 && Math.abs(x) < 0.31)) return true;   // stand
+    return false;
+  }, 0.9, 40000);
+  const ICE_FRAC = 0.6;
+  const iceSlots = shapeSlots(ICE_FRAC, [-0.2, 0.2], [0, 1.02], (x, y) => {
+    if (y < 0.44) return Math.abs(x) < 0.16 * y / 0.44 + 0.014 && !(Math.hypot(x, y - 0.3) < 0.025);   // waffle cone
+    if (Math.hypot(x, y - 0.54) < 0.16 || Math.hypot(x + 0.02, y - 0.76) < 0.13) return true;   // two scoops
+    return Math.hypot(x - 0.03, y - 0.93) < 0.045 || segD(x, y, 0.03, 0.96, 0.08, 1.01) < 0.012;   // cherry
+  });
+  const BAL_FRAC = 0.7, BALLOONS = [[-0.19, 0.68, 0.09], [0.02, 0.85, 0.095], [0.2, 0.64, 0.09]], KNOT = [0, 0.3];
+  const balSlots = groupSlots(BAL_FRAC, [-0.32, 0.31], [0, 0.98], (x, y) => {
+    for (const [bx, by, r] of BALLOONS) if (((x - bx) / r) ** 2 + ((y - by) / (r * 1.2)) ** 2 < 1) return { grp: 1, bal: true };
+    for (const [bx, by, r] of BALLOONS) if (y > KNOT[1] && segD(x, y, KNOT[0], KNOT[1], bx, by - r * 1.2) < 0.011) return { grp: 1, bal: true };   // strings
+    return Math.abs(x) < 0.022 && y <= KNOT[1] + 0.01;                                       // post
+  });
+
+  const volcano = { key: "volcano", name: "Vulkan", slots: volcSlots, frac: VOLC_FRAC, zoom: 1, swayK: 0.08, ox: 0, oy: 0, tilt: 0 };
+  const fern = { key: "fern", name: "Farn", slots: fernSlots, frac: FERN_FRAC, zoom: 1, swayK: 0.9, ox: 0, oy: 0 };
+  const dino = { key: "dino", name: "Dinosaurier", slots: dinoSlots, frac: DINO_FRAC, zoom: 1, swayK: 0.35, ox: 0, oy: 0, tilt: 0 };
+  const mill = { key: "mill", name: "Windmühle", slots: millSlots, frac: MILL_FRAC, zoom: 1, swayK: 0.3, ox: 0, oy: 0, rot: 0, spd: null };
+  const barn = { key: "barn", name: "Scheune", slots: barnSlots, frac: BARN_FRAC, zoom: 1, swayK: 0.15, ox: 0, oy: 0 };
+  const cow = { key: "cow", name: "Kuh", slots: cowSlots, frac: COW_FRAC, zoom: 1, swayK: 0.3, ox: 0, oy: 0 };
+  const coral = { key: "coral", name: "Koralle", slots: coralSlots, frac: CORAL_FRAC, zoom: 1, swayK: 0.9, ox: 0, oy: 0 };
+  const turtle = { key: "turtle", name: "Schildkröte", slots: turtleSlots, frac: TURTLE_FRAC, zoom: 1, swayK: 0.3, ox: 0, oy: 0 };
+  const sub = { key: "sub", name: "U-Boot", slots: subSlots, frac: SUB_FRAC, zoom: 1, swayK: 0.25, ox: 0, oy: 0, dx: 0, v: 0, prop: 0, tilt: 0 };
+  const castle = { key: "castle", name: "Burg", slots: castleSlots, frac: CASTLE_FRAC, zoom: 1, swayK: 0.15, ox: 0, oy: 0 };
+  const knight = { key: "knight", name: "Ritter", slots: knightSlots, frac: KNIGHT_FRAC, zoom: 1, swayK: 0.4, ox: 0, oy: 0 };
+  const dragon = { key: "dragon", name: "Drache", slots: dragonSlots, frac: DRAGON_FRAC, zoom: 1, swayK: 0.35, ox: 0, oy: 0, tilt: 0, flap: 0 };
+  const wheel = { key: "wheel", name: "Riesenrad", slots: wheelSlots, frac: WHEEL_FRAC, zoom: 1, swayK: 0.2, ox: 0, oy: 0, rot: 0, spd: null };
+  const ice = { key: "ice", name: "Eistüte", slots: iceSlots, frac: ICE_FRAC, zoom: 1, swayK: 0.5, ox: 0, oy: 0 };
+  const balloons = { key: "balloons", name: "Luftballons", slots: balSlots, frac: BAL_FRAC, zoom: 1, swayK: 0.9, ox: 0, oy: 0, lift: 0 };
+  OBJS.push(volcano, fern, dino, mill, barn, cow, coral, turtle, sub, castle, knight, dragon, wheel, ice, balloons);
+
+  // flags wave in the wind
+  function waveFlag(slots, x0, len, t) {
+    for (const sl of slots) if (sl.flag) { const u = (sl.x - x0) / len; sl.cy = sl.y + 0.014 * u * Math.sin(t * (6 + 6 * level) + sl.x * 40); sl.cx = sl.x - 0.006 * level * u; }
+  }
+
+  // ---------- scene 6: Dinoland ----------
+  SCENES.dino = {
+    key: "dino", name: "Dinoland", objs: [volcano, fern, dino], rows: [volcano, fern, dino], wind: [volcano, fern, dino], finale: "Ausbruch", finaleSec: 15,
+    layout() {
+      volcano.ox = placeX(volcano, -0.45, 0.5); volcano.oy = groundY;
+      fern.ox = cx - size * 0.02; fern.oy = groundY;
+      dino.ox = placeX(dino, 0.42, 0.56); dino.oy = groundY;
+    },
+    reset() { volcano.tilt = 0; dino.tilt = 0; },
+    ambient(dt, now) {
+      if (share(volcano) > 0.95 && scene.stage === "build") {
+        scene.smk = (scene.smk || 0) - dt;
+        if (scene.smk <= 0) { scene.smk = 0.5; const c = bend(volcano, CRATER[0], CRATER[1], now); addPuff(c.x, c.y - 4, size * 0.01, -size * 0.03, size * rnd(0.02, 0.035)); }
+      }
+    },
+    start() { scene.ph = "rumble"; },
+    run(dt, now) {
+      const T = scene.t - scene.t0, c = bend(volcano, CRATER[0], CRATER[1], now);
+      if (scene.ph === "rumble") {
+        // the volcano trembles and smokes more and more, the dinosaur looks up
+        volcano.tilt = Math.sin(T * 55) * 0.012 * clamp01(T / 2);
+        dino.tilt = -0.06 * ease(clamp01(T / 1.2));
+        if (Math.random() < dt * (4 + T * 8)) addPuff(c.x + rnd(-1, 1) * L, c.y - 4, rnd(-0.03, 0.05) * size, -rnd(0.04, 0.1) * size, size * rnd(0.025, 0.05));
+        if (T > 2.4) {
+          scene.ph = "erupt"; scene.t0 = scene.t; volcano.tilt = 0;
+          knockDown(allAntsOf(cur.objs), now, { x: c.x, y: c.y + size * 0.2 });
+          for (let k = 0; k < 140; k++) addBit("lava", c.x + rnd(-1, 1) * L, c.y, rnd(-0.55, 0.55) * size, -rnd(0.6, 1.5) * size, rnd(1.5, 3));
+          for (let k = 0; k < 18; k++) addPuff(c.x, c.y, rnd(-0.3, 0.3) * size, -rnd(0.1, 0.4) * size, size * rnd(0.04, 0.08));
+        }
+      } else if (scene.ph === "erupt") {
+        dino.tilt *= 0.95;
+        if (T < 1.5 && Math.random() < dt * 30) addBit("lava", c.x, c.y, rnd(-0.3, 0.3) * size, -rnd(0.4, 1) * size, 2);
+        return T > 3;
+      }
+      return false;
+    },
+    drawBack(dt, now) {
+      // glowing lava in the channel and the crater once the volcano stands
+      const sh = share(volcano);
+      if (sh < 0.85) return;
+      const a = clamp01((sh - 0.85) / 0.15), fl = 0.75 + 0.25 * Math.sin(now * 0.006);
+      ctx.strokeStyle = "rgba(240,90,20," + (a * fl).toFixed(3) + ")"; ctx.lineWidth = volcano.scale * 0.05;
+      ctx.beginPath();
+      LAVA.forEach((p, i) => { const q = bend(volcano, p[0], p[1], now); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
+      ctx.stroke();
+      const c = bend(volcano, 0, 0.58, now);
+      ctx.fillStyle = "rgba(255,120,30," + (a * fl).toFixed(3) + ")";
+      ctx.beginPath(); ctx.ellipse(c.x, c.y, volcano.scale * 0.07, volcano.scale * 0.05, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#000"; ctx.strokeStyle = "#000";
+    },
+  };
+
+  // ---------- scene 7: Bauernhof ----------
+  SCENES.farm = {
+    key: "farm", name: "Bauernhof", objs: [mill, barn, cow], rows: [mill, barn, cow], wind: [mill, barn, cow], finale: "Sturm", finaleSec: 15,
+    layout() {
+      mill.ox = placeX(mill, -0.47, 0.42); mill.oy = groundY;
+      barn.ox = cx + size * 0.05; barn.oy = groundY;
+      cow.ox = placeX(cow, 0.55, 0.42); cow.oy = groundY;
+    },
+    reset() { mill.rot = 0; mill.spd = null; },
+    pose() { spinSlots(millSlots, s => s.blade, HUB[0], HUB[1], mill.rot); },
+    ambient(dt) { mill.rot -= dt * (mill.spd != null ? mill.spd : 0.25 + 2.5 * level); },   // the wind turns the sails
+    start() { scene.ph = "spin"; mill.spd = 0.25; scene.flung = false; },
+    run(dt, now) {
+      const T = scene.t - scene.t0, h = bend(mill, HUB[0], HUB[1], now);
+      if (scene.ph === "spin") {
+        // a storm comes up: the sails turn faster and faster and fling the ants away
+        mill.spd = Math.min(16, mill.spd + dt * (1 + T * 3));
+        if (Math.random() < dt * T * 12) addBit("dirt", rnd(0, W * 0.3), rnd(groundY * 0.3, groundY), size * rnd(0.6, 1.2), -size * rnd(0, 0.2), 2);
+        if (mill.spd > 7 && !scene.flung) { scene.flung = true; knockDown(allAntsOf([mill]), now, { x: h.x, y: h.y }); }
+        if (T > 3.6) {
+          knockDown(allAntsOf(cur.objs), now, { x: h.x - size * 0.2, y: groundY });
+          scene.ph = "end"; scene.t0 = scene.t;
+        }
+      } else if (scene.ph === "end") {
+        mill.spd = Math.max(0.3, mill.spd - dt * 5);
+        return T > 2.5;
+      }
+      return false;
+    },
+    drawBack(dt, now) {
+      // a light wooden fence behind the farm
+      const y1 = groundY - size * 0.09, y2 = groundY - size * 0.045, step = size * 0.09;
+      ctx.strokeStyle = "rgba(150,115,80,0.35)"; ctx.lineWidth = Math.max(2, size * 0.008);
+      ctx.beginPath();
+      for (let x = leftEdge; x <= W; x += step) { ctx.moveTo(x, groundY); ctx.lineTo(x, y1 - size * 0.015); }
+      ctx.moveTo(leftEdge, y1); ctx.lineTo(W, y1); ctx.moveTo(leftEdge, y2); ctx.lineTo(W, y2);
+      ctx.stroke();
+      ctx.strokeStyle = "#000";
+    },
+  };
+
+  // ---------- scene 8: Unterwasser ----------
+  SCENES.sea = {
+    key: "sea", name: "Unterwasserwelt", objs: [coral, turtle, sub], rows: [coral, turtle, sub], wind: [coral, turtle, sub], finale: "Volle Fahrt", finaleSec: 15,
+    layout() {
+      coral.ox = placeX(coral, -0.62, 0.38); coral.oy = groundY;
+      turtle.ox = cx - size * 0.2; turtle.oy = groundY;
+      sub.ox = placeX(sub, 0.48, 0.58) + sub.dx; sub.oy = groundY;
+    },
+    reset() { sub.dx = 0; sub.v = 0; sub.prop = 0; sub.tilt = 0; },
+    pose(now) {
+      spinSlots(subSlots, s => s.prop, PROP[0], PROP[1], sub.prop);
+      const t = now / 1000;
+      for (const sl of coralSlots) if (sl.y > 0.3) sl.cx = sl.x + Math.sin(t * 0.9 + sl.y * 3) * 0.012 * sl.y;   // the current moves the coral
+    },
+    ambient(dt, now) {
+      sub.prop += dt * (scene.ph === "go" || scene.ph === "engine" ? 30 : 1.5);
+      if (Math.random() < dt * 2.5) { const c = bend(coral, rnd(-0.2, 0.25), rnd(0.5, 0.85), now); addBit("bubble", c.x, c.y, 0, -size * 0.06, 8); }
+    },
+    start() { scene.ph = "engine"; scene.hitT = false; scene.hitC = false; },
+    run(dt, now) {
+      const T = scene.t - scene.t0, pr = bend(sub, PROP[0] + 0.05, PROP[1], now);
+      if (Math.random() < dt * 40) addBit("bubble", pr.x, pr.y + rnd(-1, 1) * L, size * rnd(0.05, 0.3), -size * rnd(0.03, 0.1), 4);
+      if (scene.ph === "engine") {
+        sub.tilt = Math.sin(T * 30) * 0.008;
+        if (T > 1.4) { scene.ph = "go"; scene.t0 = scene.t; sub.tilt = 0; }
+      } else if (scene.ph === "go") {
+        // full speed ahead: the submarine races left and sweeps away turtle and coral
+        sub.v += size * 0.9 * dt; sub.dx -= sub.v * dt;
+        const nose = sub.ox - sub.scale * 0.46;
+        if (!scene.hitT && nose < turtle.ox + turtle.scale * 0.3) {
+          scene.hitT = true; const p = bend(turtle, 0.1, 0.15, now);
+          knockDown(allAntsOf([turtle]), now, { x: p.x + size * 0.1, y: p.y + size * 0.05 });
+          for (let k = 0; k < 30; k++) addBit("bubble", p.x + rnd(-1, 1) * L * 3, p.y + rnd(-1, 1) * L * 2, rnd(-0.3, 0.1) * size, -rnd(0.05, 0.3) * size, 4);
+        }
+        if (!scene.hitC && nose < coral.ox + coral.scale * 0.2) {
+          scene.hitC = true; const p = bend(coral, 0, 0.4, now);
+          knockDown(allAntsOf([coral]), now, { x: p.x + size * 0.1, y: p.y + size * 0.05 });
+          for (let k = 0; k < 30; k++) addBit("bubble", p.x + rnd(-1, 1) * L * 3, p.y + rnd(-1, 1) * L * 3, rnd(-0.3, 0.1) * size, -rnd(0.05, 0.3) * size, 4);
+        }
+        if (sub.ox + sub.scale * 0.6 < 0) {
+          knockDown(allAntsOf(cur.objs), now);   // the crew falls off out of view
+          scene.ph = "end"; scene.t0 = scene.t;
+        }
+      } else if (scene.ph === "end") return T > 2;
+      return false;
+    },
+    drawBack(dt, now) {
+      // water, sand and swaying seaweed
+      const t = now / 1000;
+      ctx.fillStyle = "rgba(120,180,225,0.16)"; ctx.fillRect(0, 0, W, groundY);
+      ctx.fillStyle = "#f4ead2"; ctx.fillRect(0, groundY, W, H - groundY);
+      ctx.strokeStyle = "rgba(70,140,200,0.35)"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 8) { const y = size * 0.03 + Math.sin(x * 0.02 + t * 1.4) * 5; if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(60,150,90,0.45)"; ctx.lineWidth = Math.max(3, size * 0.012);
+      for (const fx of [0.12, 0.19, 0.5, 0.57, 0.93]) {
+        const x0 = leftEdge + (W - leftEdge) * fx, h = size * (0.18 + 0.12 * Math.sin(fx * 40));
+        ctx.beginPath(); ctx.moveTo(x0, groundY);
+        for (let k = 1; k <= 10; k++) { const u = k / 10; ctx.lineTo(x0 + Math.sin(t * 1.5 + u * 4 + fx * 9) * size * 0.025 * u + level * size * 0.05 * u, groundY - h * u); }
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#000"; ctx.fillStyle = "#000";
+    },
+  };
+
+  // ---------- scene 9: Ritterburg ----------
+  SCENES.castle = {
+    key: "castle", name: "Ritterburg", objs: [castle, knight, dragon], rows: [castle, knight, dragon], wind: [castle, knight, dragon], finale: "Drachenfeuer", finaleSec: 15,
+    layout() {
+      castle.ox = placeX(castle, -0.5, 0.45); castle.oy = groundY;
+      knight.ox = cx - size * 0.04; knight.oy = groundY;
+      dragon.ox = placeX(dragon, 0.52, 0.58); dragon.oy = groundY;
+    },
+    reset() { dragon.tilt = 0; dragon.flap = 0; },
+    pose(now) {
+      const t = now / 1000;
+      dragon.flap += 0;   // (set in ambient)
+      spinSlots(dragonSlots, s => s.wing, WING_P[0], WING_P[1], dragon.flap);
+      waveFlag(castleSlots, -0.32, 0.15, t);
+    },
+    ambient(dt, now) {
+      const t = now / 1000, fast = scene.ph === "fire" || scene.ph === "inhale";
+      dragon.flap = Math.sin(t * (fast ? 9 : 2 + level * 6)) * (fast ? 0.3 : 0.16);
+    },
+    start() { scene.ph = "inhale"; scene.hitK = false; scene.hitC = false; },
+    mouth(now) { return bend(dragon, -0.42, 0.61, now); },
+    run(dt, now) {
+      const T = scene.t - scene.t0, m = this.mouth(now);
+      if (scene.ph === "inhale") {
+        // the dragon takes a deep breath ...
+        dragon.tilt = -0.07 * ease(clamp01(T / 1));
+        if (Math.random() < dt * 6) addPuff(m.x, m.y, -size * 0.02, -size * 0.03, size * 0.015);
+        if (T > 1.3) { scene.ph = "fire"; scene.t0 = scene.t; }
+      } else if (scene.ph === "fire") {
+        // ... and breathes fire: first the knight, then the castle
+        dragon.tilt = lerp(dragon.tilt, 0.05, Math.min(1, dt * 8));
+        for (let k = 0; k < 3; k++) addBit("fire", m.x, m.y + rnd(-1, 1) * L * 0.3, -size * rnd(0.7, 1.1), size * rnd(-0.08, 0.12), rnd(0.8, 1.3));
+        const reach = m.x - T * size * 0.9;
+        if (!scene.hitK && reach < knight.ox) { scene.hitK = true; const p = bend(knight, 0.05, 0.5, now); knockDown(allAntsOf([knight]), now, { x: p.x + size * 0.15, y: p.y }); }
+        if (!scene.hitC && reach < castle.ox + castle.scale * 0.3) { scene.hitC = true; const p = bend(castle, 0.2, 0.3, now); knockDown(allAntsOf([castle]), now, { x: p.x + size * 0.2, y: p.y }); }
+        if (T > 2.4) { scene.ph = "end"; scene.t0 = scene.t; knockDown(allAntsOf(cur.objs), now, { x: dragon.ox - size * 0.1, y: groundY - size * 0.1 }); }
+      } else if (scene.ph === "end") { dragon.tilt *= 0.9; return T > 2.2; }
+      return false;
+    },
+  };
+
+  // ---------- scene 10: Jahrmarkt ----------
+  const FW_COLS = ["#e53935", "#fbc02d", "#43a047", "#1e88e5", "#8e24aa", "#fb8c00"];
+  function firework(x, y) {
+    const col = FW_COLS[Math.floor(Math.random() * FW_COLS.length)], n = 34;
+    for (let k = 0; k < n; k++) {
+      const a = k / n * TAU + rnd(-0.05, 0.05), v = size * rnd(0.22, 0.32);
+      addBit("spark", x, y, Math.cos(a) * v, Math.sin(a) * v, rnd(1.1, 1.6)); bits[bits.length - 1].col = col;
+    }
+  }
+  SCENES.fair = {
+    key: "fair", name: "Jahrmarkt", objs: [wheel, ice, balloons], rows: [wheel, ice, balloons], wind: [wheel, ice, balloons], finale: "Feuerwerk", finaleSec: 18,
+    layout() {
+      wheel.ox = placeX(wheel, -0.43, 0.42); wheel.oy = groundY;
+      ice.ox = cx + size * 0.1; ice.oy = groundY;
+      balloons.ox = placeX(balloons, 0.52, 0.33); balloons.oy = groundY;
+    },
+    reset() { wheel.rot = 0; wheel.spd = null; balloons.lift = 0; },
+    pose(now) {
+      const t = now / 1000, c = Math.cos(wheel.rot), s = Math.sin(wheel.rot);
+      for (const sl of wheelSlots) {
+        if (sl.wheel) { const dx = sl.x - WHUB[0], dy = sl.y - WHUB[1]; sl.cx = WHUB[0] + dx * c - dy * s; sl.cy = WHUB[1] + dx * s + dy * c; sl.rot = wheel.rot; }
+        else if (sl.gond != null) {
+          const a = sl.gond * TAU / GON_N + Math.PI / GON_N + wheel.rot;   // gondolas stay upright
+          sl.cx = WHUB[0] + WR * Math.cos(a) + sl.gox; sl.cy = WHUB[1] + WR * Math.sin(a) + sl.goy;
+        }
+      }
+      for (const sl of balSlots) if (sl.bal) {
+        const up = clamp01((sl.y - KNOT[1]) / 0.3);
+        sl.cy = sl.y + Math.sin(t * 1.3 + sl.x * 6) * 0.012 * up + balloons.lift;
+        sl.cx = sl.x + level * 0.04 * up + balloons.lift * 0.35;
+      }
+    },
+    ambient(dt) { wheel.rot += dt * (wheel.spd != null ? wheel.spd : 0.12); },
+    start() { scene.ph = "spin"; wheel.spd = 0.12; scene.fw = 0; },
+    run(dt, now) {
+      const T = scene.t - scene.t0;
+      if (scene.ph === "spin") {
+        // the wheel speeds up, the balloons let go and fireworks start
+        wheel.spd = Math.min(5, wheel.spd + dt * 1.6);
+        balloons.lift += dt * 0.25 * clamp01(T - 0.6);
+        scene.fw -= dt;
+        if (T > 1 && scene.fw <= 0) { scene.fw = rnd(0.25, 0.5); firework(rnd(leftEdge + W * 0.1, W * 0.9), rnd(groundY * 0.08, groundY * 0.4)); }
+        if (T > 4) {
+          const h = bend(wheel, WHUB[0], WHUB[1], now);
+          knockDown(allAntsOf(cur.objs), now, { x: h.x, y: h.y });
+          for (let k = 0; k < 4; k++) firework(rnd(leftEdge + W * 0.1, W * 0.9), rnd(groundY * 0.08, groundY * 0.4));
+          scene.ph = "end"; scene.t0 = scene.t;
+        }
+      } else if (scene.ph === "end") {
+        wheel.spd = Math.max(0.12, wheel.spd - dt * 2); balloons.lift += dt * 0.3;
+        return T > 2.5;
+      }
+      return false;
+    },
+    drawBack(dt, now) {
+      // pennant garland over the fairground
+      const y0 = groundY * 0.12, n = 16, t = now / 1000;
+      ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 1.5;
+      const pt = (u) => [leftEdge + 40 + (W - leftEdge - 60) * u, y0 + Math.sin(Math.PI * u) * groundY * 0.06 + Math.sin(t * 2 + u * 9) * level * 6];
+      ctx.beginPath(); for (let k = 0; k <= 40; k++) { const [x, y] = pt(k / 40); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke();
+      for (let k = 0; k < n; k++) {
+        const [x1, y1] = pt(k / n + 0.01), [x2, y2] = pt((k + 1) / n - 0.01), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        ctx.fillStyle = FW_COLS[k % FW_COLS.length]; ctx.globalAlpha = 0.45;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(mx + level * 6, my + size * 0.035); ctx.closePath(); ctx.fill();
+      }
+      ctx.globalAlpha = 1; ctx.fillStyle = "#000"; ctx.strokeStyle = "#000";
+    },
+  };
+
   SCENES.rocket.drawFront = (dt, now) => { drawLaunch(dt, now); drawAstro(now); };
-  const SCENE_LIST = [SCENES.park, SCENES.rocket, SCENES.pirate, SCENES.circus, SCENES.winter];
+  const SCENE_LIST = [SCENES.park, SCENES.rocket, SCENES.pirate, SCENES.circus, SCENES.winter, SCENES.dino, SCENES.farm, SCENES.sea, SCENES.castle, SCENES.fair];
   for (const id of ["sceneSel", "introScene"]) {
     const el = $(id); el.textContent = "";
+    const rop = document.createElement("option"); rop.value = "random"; rop.textContent = "Zufall (alle Szenen)"; el.appendChild(rop);
     for (const sc of SCENE_LIST) { const op = document.createElement("option"); op.value = sc.key; op.textContent = sc.name; el.appendChild(op); }
+  }
+  // "random" picks a scene different from the current one
+  function pickScene(v) {
+    if (SCENES[v]) return SCENES[v];
+    const pool = SCENE_LIST.filter(sc => sc !== cur);
+    return pool[Math.floor(Math.random() * pool.length)];
   }
   OBJS.forEach(o => o.slots.forEach(s => s.obj = o));
   $("totalOut").textContent = treeSlots.length;
@@ -1150,8 +1666,21 @@ details .row + .row { margin-top: 10px; }
   let W = 0, H = 0, DPR = 1, size = 400, cx = 0, groundY = 0, L = 16, leftEdge = 0;
   const BAR_X = 18, BAR_W = 26;
   const ZOOM_BACK = 0.6;
+  // adaptive sharpness: if the device cannot keep up, the stage is drawn with fewer pixels (it then runs smoothly again)
+  let dprCap = 2;
+  const perf = { acc: 0, n: 0, good: 0, cool: 0 };
+  function adaptQuality(ms) {
+    perf.acc += ms; perf.n++;
+    if (perf.acc < 1000) return;
+    const avg = perf.acc / perf.n; perf.acc = 0; perf.n = 0;
+    if (perf.cool > 0) { perf.cool--; return; }
+    const devMax = Math.min(window.devicePixelRatio || 1, 2);
+    if (avg > 21 && DPR > 1) { dprCap = Math.max(1, Math.min(dprCap, DPR) - 0.25); perf.good = 0; perf.cool = 2; resize(); }
+    else if (avg < 17.5 && dprCap < devMax) { if (++perf.good >= 20) { dprCap = Math.min(devMax, dprCap + 0.25); perf.good = 0; perf.cool = 3; resize(); } }
+    else perf.good = 0;
+  }
   function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    DPR = Math.min(window.devicePixelRatio || 1, 2, dprCap);
     W = window.innerWidth; H = window.innerHeight;
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     groundY = H - Math.max(28, H * 0.06);
@@ -1190,8 +1719,9 @@ details .row + .row { margin-top: 10px; }
   function updateSway(dt, now) {
     const k = 16, c = 2.2;
     const n = Math.sin(now * 0.0019) + 0.7 * Math.sin(now * 0.0029 + 1.3) + 0.45 * Math.sin(now * 0.0011 + 2.1) + 0.3 * Math.sin(now * 0.0047);
-    const amp = 0.0035 + 0.032 * Math.pow(level, 1.4);
-    const bias = 0.028 * Math.pow(level, 1.3);   // the wind pushes everything to the right
+    const w = Math.min(1.2, level / Math.max(0.01, S.thr));   // wind strength, proportional to the loudness
+    const amp = (0.006 + 0.06 * w) * S.sway;   // S.sway: slider "Schwanken im Wind"
+    const bias = 0.06 * w * S.sway;   // the wind pushes everything to the right
     om += (k * (amp * n + bias) - k * th - c * om) * dt;
     th += om * dt;
     hist.push(now, th);
@@ -1332,7 +1862,12 @@ details .row + .row { margin-top: 10px; }
                        tower: [0, 16], rocket: [10, 34], dish: [30, 42],
                        light: [0, 16], island: [8, 20], ship: [16, 40],
                        tent: [0, 18], rope: [12, 26], ele: [22, 40],
-                       house: [0, 16], snowman: [10, 30], sled: [28, 36] };
+                       house: [0, 16], snowman: [10, 30], sled: [28, 36],
+                       volcano: [0, 16], fern: [8, 20], dino: [16, 36],
+                       mill: [0, 18], barn: [10, 26], cow: [22, 36],
+                       coral: [0, 14], turtle: [10, 26], sub: [20, 38],
+                       castle: [0, 20], knight: [14, 28], dragon: [24, 40],
+                       wheel: [0, 20], ice: [12, 24], balloons: [20, 34] };
   const TL_MAX = 90;
   let TL = JSON.parse(JSON.stringify(TL_DEFAULT));
   try {
@@ -1418,6 +1953,7 @@ details .row + .row { margin-top: 10px; }
     if (!pickTarget(a, o)) return;
     ants.push(a);
   }
+  const isBack = (o) => o.oy < groundY - 2;   // stands further back on the stage (smaller, higher up)
   function startClimb(a) {
     const o = a.slot.obj;
     if (a.slot.parent && !a.slot.parent.ant && a.slot.parent.reserved && !a.slot.ant && activeTargets().includes(o)) { a.pauseT = rnd(0.2, 0.6); a.jit = rnd(-1.8, 1.8) * L; return; }   // mill around at the foot until the ant below is in place
@@ -1426,8 +1962,8 @@ details .row + .row { margin-top: 10px; }
     for (let s = a.slot; s; s = s.parent) chain.unshift(s);
     // string and kite ants climb up the human to the hand, kite ants then along the string
     a.path = (o === kite || LINE.includes(o) ? ROUTE.slice() : []).concat(o === kite ? lineChain() : [], chain);
-    a.nx = (a.gx - o.ox) / o.scale; a.ny = -(groundAt(a.gx) - o.oy) / o.scale;
-    a.state = "climb";
+    a.nx = (a.gx - o.ox) / o.scale; a.ny = a.atBack ? 0 : -(groundAt(a.gx) - o.oy) / o.scale;
+    a.state = "climb"; a.gh = 0; a.side = null;
   }
   function antScreen(a, now) {
     if (a.state === "placed" || a.state === "climb") return bend(a.slot.obj, a.nx, a.ny, now);
@@ -1463,14 +1999,11 @@ details .row + .row { margin-top: 10px; }
     }
     knockDown(ants.filter(a => a.state === "climb" && a.slot && a.slot.parent && !a.slot.parent.ant), now);
   }
-  function dropPart(now) {
-    const placed = [];
-    for (const o of OBJS) for (const s of o.slots) if (s.ant) placed.push({ s, k: s.i / o.slots.length + Math.random() * 0.35 });
-    placed.sort((p, q) => q.k - p.k);
-    const n = Math.round(placed.length * S.dropShare);
-    knockDown(placed.slice(0, n).map(p => p.s.ant).concat(ants.filter(a => a.state === "climb")), now);
+  // one loudness step: a share of the placed ants (counted when the loud phase began) tumbles or is blown away
+  function dropStep(now, base, r) {
+    const n = Math.max(1, Math.round(base * S.step));
+    for (let k = 0; k < n; k++) windDrop(now, Math.random() < 0.3 + (r - 0.8) * 3);
     cascade(now);
-    if (n) say("Zu laut! Ameisen verlieren den Halt.", now, 2500);
   }
   function collapse(now) {
     const victims = ants.filter(a => a.state === "placed" || a.state === "climb");
@@ -1512,6 +2045,10 @@ details .row + .row { margin-top: 10px; }
       if (!sl.ant || sl.ant.state !== "placed" || sl.kids.some(q => q.ant)) continue;
       const h = o.oy - sl.cy * o.scale;
       if (!best || h < best.h) best = { sl, h };
+    }
+    if (!best) {
+      for (const o of cur.wind) if (!o.run) for (const sl of o.slots)
+        if (sl.ant && sl.ant.state === "placed" && !sl.kids.some(q => q.ant)) { const h = o.oy - sl.cy * o.scale; if (!best || h < best.h) best = { sl, h }; }
     }
     if (!best) return;
     const a = best.sl.ant;
@@ -1680,8 +2217,7 @@ details .row + .row { margin-top: 10px; }
       if (!ants.length && scene.t > 1.5) {
         world.target = world.z = 1; ball.zoom = 1; ball.spin = 0; scene.ballFlying = false;
         human.pose = POSE_REST;
-        cur = SCENE_LIST[(SCENE_LIST.indexOf(cur) + 1) % SCENE_LIST.length];   // the scenes take turns
-        $("sceneSel").value = cur.key;
+        cur = pickScene($("sceneSel").value);   // random mode: a new random scene, otherwise the chosen scene again
         resetSchedule();
         scene.stage = "build";
         say("Neue Runde: Die Ameisen bauen wieder einen Baum.", now, 3000);
@@ -1771,15 +2307,28 @@ details .row + .row { margin-top: 10px; }
   $("restartBtn").addEventListener("click", () => {
     ants = []; OBJS.forEach(o => o.slots.forEach(s => { s.ant = null; s.reserved = false; }));
     world.z = world.target = 1; ball.zoom = 1; ball.spin = 0; human.pose = POSE_REST;
-    cur = SCENES[$("sceneSel").value] || SCENES.park;
+    cur = pickScene($("sceneSel").value);
     scene.stage = "build"; scene.ballFlying = false; resetSchedule();
     crashes = 0; $("crashOut").textContent = "0"; message = null;
   });
   $("sceneSel").addEventListener("change", () => { if (intro.hidden) $("restartBtn").click(); });
   const panel = $("panel"), showBtn = $("showPanel");
-  const setPanel = (vis) => { panel.hidden = !vis; showBtn.hidden = true; };
-  // tapping the stage shows or hides the controls
-  cv.addEventListener("click", () => { if (intro.hidden && tlModal.hidden) setPanel(panel.hidden); });
+  const setPanel = (vis) => { panel.hidden = !vis; showBtn.hidden = vis || !intro.hidden; };
+  showBtn.addEventListener("click", () => setPanel(true));
+  $("hidePanel").addEventListener("click", () => setPanel(false));
+  // tapping the stage: with microphone it shows or hides the controls, without it every tap is a gust of wind
+  const taps = [];
+  cv.addEventListener("pointerdown", () => {
+    if (!intro.hidden || !tlModal.hidden) return;
+    if (analyser) setPanel(panel.hidden);
+    else taps.push(performance.now());
+  });
+  // wind from tapping: taps per second over the last 1.2 s, 5 taps per second reach the threshold
+  function tapWind(now) {
+    while (taps.length && taps[0] < now - 1200) taps.shift();
+    if (!taps.length) return 0;
+    return Math.min(1, S.thr * (taps.length / 1.2) / 5);
+  }
   let paused = false;
   function setPause(on) { paused = on; $("pauseBtn").textContent = on ? "Weiter" : "Pause"; $("pauseNote").hidden = !on; }
   $("pauseBtn").addEventListener("click", () => setPause(!paused));
@@ -1788,7 +2337,7 @@ details .row + .row { margin-top: 10px; }
     setPause(false);
     $("restartBtn").click();
     ants = []; scene.stage = "intro"; crashes = 0; $("crashOut").textContent = "0";
-    setPanel(false); intro.hidden = false; $("introStart").focus();
+    intro.hidden = false; setPanel(false); $("introStart").focus();
     try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
   });
   window.addEventListener("keydown", (e) => {
@@ -1807,10 +2356,10 @@ details .row + .row { margin-top: 10px; }
     if (withMic) startMic();
     else if (!analyser) { micStatus.textContent = "Ohne Mikrofon gestartet. Mit „Mikrofon starten“ kannst du es später einschalten."; micStatus.className = ""; }
     if ($("introFs").checked) { try { document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} }
-    intro.hidden = true;
+    intro.hidden = true; taps.length = 0;
     setPanel(!$("introHide").checked);
-    cur = SCENES[$("introScene").value] || SCENES.park;
-    $("sceneSel").value = cur.key;
+    $("sceneSel").value = $("introScene").value;
+    cur = pickScene($("introScene").value);
     scene.stage = "build"; resetSchedule();
     say("Psst! Die ersten Ameisen kommen.", performance.now(), 3000);
   }
@@ -1936,12 +2485,13 @@ details .row + .row { margin-top: 10px; }
     let px = -dy / len, py = dx / len;
     if (py > 0) { px = -px; py = -py; }
     const b = Math.max(0.03 * L, (0.62 * L - len) * 0.45);
-    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo((hx + fx) / 2 + px * b, (hy + fy) / 2 + py * b); ctx.lineTo(fx, fy); ctx.stroke();
+    ctx.moveTo(hx, hy); ctx.lineTo((hx + fx) / 2 + px * b, (hy + fy) / 2 + py * b); ctx.lineTo(fx, fy);
   }
   function clampReach(hx, hy, tx, ty, maxR) {
     const dx = tx - hx, dy = ty - hy, d = Math.hypot(dx, dy);
     return d <= maxR ? [tx, ty] : [hx + dx / d * maxR, hy + dy / d * maxR];
   }
+  const BODY = [[-0.25, -0.02, 0.18, 0.125, -0.25], [-0.085, 0, 0.035, 0.035, 0], [0.03, -0.025, 0.115, 0.055, -0.18], [0.24, -0.05, 0.085, 0.072, 0.2]];
   function drawAnt(a, sx, sy, ang, flip, mode, grips, now, k) {
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const toFrame = (px, py) => { const dx = (px - sx) / k, dy = (py - sy) / k; return [dx * ca - dy * sa, (dx * sa + dy * ca) * flip]; };
@@ -1952,6 +2502,7 @@ details .row + .row { margin-top: 10px; }
     const bob = (mode === "walk" || a.fidget > 0) ? Math.sin(g * 2) * L * 0.015 : Math.sin(now * 0.002 * a.antF + a.seed) * L * 0.01;
     ctx.translate(0, bob);
     const hy = 0.05 * L;
+    ctx.beginPath();   // legs and antennae in one path: one stroke per ant instead of nine
     for (let side = 0; side < 2; side++) {
       for (let i = 0; i < 3; i++) {
         const hx = HIPS[i] * L + (side ? 0.015 * L : 0);
@@ -1983,17 +2534,60 @@ details .row + .row { margin-top: 10px; }
     const aw = now * 0.006 * a.antF + a.seed + (mode === "flail" ? g : 0);
     for (let j = 0; j < 2; j++) {
       const w = aw + j * 0.9;
-      ctx.beginPath();
       ctx.moveTo(0.3 * L, -0.08 * L);
       ctx.lineTo(0.35 * L + Math.sin(w) * 0.03 * L, -0.23 * L);
       ctx.lineTo(0.5 * L + Math.sin(w * 1.3) * 0.05 * L, -0.17 * L + Math.cos(w) * 0.05 * L);
-      ctx.stroke();
     }
-    ctx.beginPath(); ctx.ellipse(-0.25 * L, -0.02 * L, 0.18 * L, 0.125 * L, -0.25, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(-0.085 * L, 0, 0.035 * L, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(0.03 * L, -0.025 * L, 0.115 * L, 0.055 * L, -0.18, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(0.24 * L, -0.05 * L, 0.085 * L, 0.072 * L, 0.2, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(0.3 * L, -0.02 * L); ctx.lineTo(0.35 * L, 0.03 * L); ctx.stroke();
+    ctx.moveTo(0.3 * L, -0.02 * L); ctx.lineTo(0.35 * L, 0.03 * L);
+    ctx.stroke();
+    // body: the four parts in one path, one fill
+    ctx.beginPath();
+    for (const e of BODY) { const x = e[0] * L, y = e[1] * L, rx = e[2] * L; ctx.moveTo(x + rx * Math.cos(e[4]), y + rx * Math.sin(e[4])); ctx.ellipse(x, y, rx, e[3] * L, e[4], 0, TAU); }
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // an ant seen obliquely from behind (walking into the depth) or from the front (coming back)
+  function drawAntBack(a, sx, sy, k, side, away, walking, now) {
+    ctx.save();
+    ctx.translate(sx, sy + 0.3 * L * k); ctx.scale(k * L, k * L);   // origin on the ground, units of L
+    ctx.lineWidth = Math.max(0.9, L * 0.045) / L; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    const g = a.gait;
+    const bob = walking ? Math.sin(g * 2) * 0.012 : 0;
+    const f = away ? side : -side;   // sideways direction in which the far end of the body lies
+    // depth 0 = near the viewer (low on the screen), 1 = far (higher up)
+    const at = (d) => [f * 0.19 * d, -0.27 - 0.2 * d + bob];
+    // legs: near, middle and far pair, feet on the ground plane
+    const pairs = [{ d: 0.15, fy: -0.02, sp: 0.31 }, { d: 0.45, fy: -0.13, sp: 0.33 }, { d: 0.7, fy: -0.24, sp: 0.26 }];
+    pairs.forEach((pr, i) => {
+      const [hx, hy] = at(pr.d);
+      for (const sgn of [-1, 1]) {
+        const off = (i % 2 === 0 ? 0 : Math.PI) + (sgn > 0 ? Math.PI : 0);
+        const lift = walking ? Math.max(0, Math.cos(g + off)) * 0.06 : 0;
+        const slide = walking ? Math.sin(g + off) * 0.04 : 0;
+        const fx = hx + sgn * pr.sp + f * 0.08 * pr.d, fy = pr.fy - lift + slide;
+        const kx = hx + sgn * pr.sp * 0.62, ky = Math.min(hy, fy) - 0.1;
+        ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
+      }
+    });
+    // body parts, far to near: away = head far, gaster near; coming back = the other way round
+    const gaster = { d: away ? 0 : 1, rx: 0.16, ry: 0.14 };
+    const head = { d: away ? 1 : 0, rx: 0.085, ry: 0.075, head: true };
+    const parts = [gaster, { d: 0.5, rx: 0.075, ry: 0.065 }, head].sort((p, q) => q.d - p.d);
+    if (!away) { gaster.d = 1.05; head.d = -0.05; }
+    for (const pt of parts) {
+      const [x, y] = at(pt.d);
+      if (pt.head) {
+        const aw = now * 0.006 * a.antF + a.seed;
+        for (const sgn of [-1, 1]) {
+          ctx.beginPath(); ctx.moveTo(x + sgn * 0.03, y - 0.04);
+          ctx.lineTo(x + sgn * 0.08, y - 0.15 + Math.sin(aw + sgn) * 0.02);
+          ctx.lineTo(x + sgn * 0.17 + Math.sin(aw * 1.3 + sgn) * 0.025, y - (away ? 0.2 : 0.1));
+          ctx.stroke();
+        }
+      }
+      ctx.beginPath(); ctx.ellipse(x, y, pt.rx, pt.ry, 0, 0, TAU); ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -2008,6 +2602,8 @@ details .row + .row { margin-top: 10px; }
     ctx.fillStyle = g; ctx.fillRect(x0, y0, w * level, hh);
     ctx.restore();
     const tx = x0 + w * S.thr;
+    ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.lineWidth = 1;
+    for (const f of [0.8, 0.85, 0.9, 0.95]) { const fx = x0 + w * S.thr * f; ctx.beginPath(); ctx.moveTo(fx, y0 + hh * 0.55); ctx.lineTo(fx, y0 + hh); ctx.stroke(); }
     ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(tx, y0 - 6); ctx.lineTo(tx, y0 + hh + 6); ctx.stroke();
     ctx.fillStyle = "#000";
@@ -2079,34 +2675,39 @@ details .row + .row { margin-top: 10px; }
 
   // ---------- main loop ----------
   let last = performance.now();
-  let aboveTime = 0, didPart = false, didCrash = false, durAcc = 0;
+  let aboveTime = 0, loud = null, durAcc = 0;   // loud: the current loud phase (from 80 % of the threshold)
   const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return a + d * k; };
 
   function frame(now) {
     if (paused) { last = now; requestAnimationFrame(frame); return; }
+    if (!document.hidden && now - last < 200) adaptQuality(now - last);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const sdt = dt * S.speed;
 
     const micRaw = readMic();
     calibStep(dt, micRaw);
     const mic = analyser ? clamp01((micRaw - baseLevel) / (1 - baseLevel)) : 0;
-    const raw = Math.max(mic, S.test, spaceHeld ? 1 : 0);
+    const raw = Math.max(mic, S.test, spaceHeld ? 1 : 0, analyser ? 0 : tapWind(now));
     level += (raw - level) * (raw > level ? 0.45 : 0.08);
 
     const building = scene.stage === "build";
-    if (level >= S.thr) {
-      aboveTime += dt;
-      if (building && !didPart && aboveTime > S.partTime) { didPart = true; dropPart(now); }
-      if (building && !didCrash && aboveTime > S.crashTime) { didCrash = true; collapse(now); }
-    } else { aboveTime = 0; didPart = false; didCrash = false; }
+    // relative loudness r = level / threshold: below 80 % only wind, from 80 % every 5 % a share of ants falls, at 100 % collapse.
+    // Noises shorter than S.ign (a cough) are ignored.
+    const r = level / Math.max(0.01, S.thr);
+    // the duration counts the unsmoothed signal, so the smoothing tail of a short cough does not add to it
+    if (raw / Math.max(0.01, S.thr) >= 0.8 && r >= 0.8) {
+      if (!loud) loud = { t: 0, quiet: 0, steps: 0, crashed: false, base: ants.filter(a => a.state === "placed").length };
+      loud.t += dt; loud.quiet = 0;
+      aboveTime = loud.t;
+      if (building && loud.t >= S.ign) {
+        if (r >= 1 && !loud.crashed) { loud.crashed = true; collapse(now); }
+        const st = Math.min(4, 1 + Math.floor((r - 0.8) / 0.05 + 1e-6));
+        while (!loud.crashed && loud.steps < st) { loud.steps++; dropStep(now, loud.base, r); }
+      }
+    } else if (loud && (loud.quiet += dt) > 0.2) { loud = null; aboveTime = 0; }
 
     updateSway(dt, now);
     if (building) {
-      // wind: light = sway, stronger = single ants tumble, even stronger = blown away
-      const tum = clamp01((level - S.thr * 0.55) / (S.thr * 0.3));
-      const blow = clamp01((level - S.thr * 0.85) / (S.thr * 0.15 + 0.03));
-      if (tum > 0 && Math.random() < dt * tum * 1.5) windDrop(now, false);
-      if (blow > 0 && Math.random() < dt * blow * 2.5) windDrop(now, true);
       const holding = LINE.some(o => o.slots.some(q => q.ant)) ? 1 : 0;
       scene.hold = (scene.hold || 0) + (holding - (scene.hold || 0)) * Math.min(1, dt * 1.5);
       human.pose = lerpPose(POSE_REST, POSE_HOLD, ease(scene.hold));
@@ -2201,11 +2802,40 @@ details .row + .row { margin-top: 10px; }
         if (a.pauseT > 0) { a.pauseT -= sdt; continue; }
         if (Math.random() < sdt * 0.12) a.pauseT = rnd(0.3, 1.2);
         const o2 = a.slot.obj;
-        const bx = o2.ox + a.root.cx * o2.scale + a.jit;
+        let bx = o2.ox + a.root.cx * o2.scale + a.jit;
+        // objects further back: walk to a point in front of them first, then walk into the depth (see state "back")
+        const deep = isBack(o2);
+        if (deep) { if (a.side == null) a.side = a.gx < bx ? -1 : 1; bx += a.side * size * 0.07; }
         const d = bx - a.gx, step = walk * sdt;
         a.gait += sdt * 14 * a.pace;
         a.ang = d > 0 ? 0 : Math.PI;
-        if (Math.abs(d) <= step) { a.gx = bx; startClimb(a); } else a.gx += Math.sign(d) * step;
+        if (Math.abs(d) <= step) {
+          a.gx = bx;
+          if (deep) { a.state = "back"; a.u = 0; a.bx0 = bx; a.backObj = o2; a.ret = false; }
+          else startClimb(a);
+        } else a.gx += Math.sign(d) * step;
+      } else if (a.state === "back") {
+        // walking into the depth: up the screen towards the object's foot, getting smaller like in a perspective view
+        const o2 = a.backObj;
+        const stay = a.slot && a.slot.obj === o2 && !a.ret;
+        const tx = o2.ox + a.root.cx * o2.scale + a.jit, dh = groundY - o2.oy;
+        const dist = Math.max(1, Math.hypot(tx - a.bx0, dh) * (0.6 + 0.4 * o2.zoom));
+        if (a.pauseT > 0) { a.pauseT -= sdt; continue; }
+        a.gait += sdt * 14 * a.pace;
+        a.u = clamp01(a.u + (stay ? 1 : -1) * walk * sdt / dist);
+        a.gx = lerp(a.bx0, tx, a.u); a.gh = dh * a.u; a.k = lerp(1, o2.zoom, a.u);
+        a.ang = (stay ? tx - a.bx0 : a.bx0 - tx) >= 0 ? 0 : Math.PI;
+        a.away = stay; a.backSide = tx >= a.bx0 ? 1 : -1;
+        if (stay && a.u >= 1) {
+          const jit = a.jit; a.atBack = true; startClimb(a); a.atBack = false;
+          if (a.state === "back") a.jit = jit;   // waiting at the foot: stay in place
+          if (a.state === "leave") { a.state = "back"; a.ret = true; a.leaveAfter = true; }
+          else if (a.state === "back" && a.slot && a.slot.obj !== o2) a.ret = true;
+        } else if (!stay && a.u <= 0) {
+          a.gh = 0; a.k = 1; a.side = null;
+          if (a.leaveAfter || !a.slot) { a.state = "leave"; a.dir = a.gx < W / 2 ? -1 : 1; } else a.state = "approach";
+          a.leaveAfter = false;
+        }
       } else if (a.state === "climb") {
         const o2 = a.slot.obj;
         let step = walk * 0.75 * (0.6 + 0.4 * Math.sin(now * 0.004 + a.seed)) * sdt / o2.scale;
@@ -2303,9 +2933,10 @@ details .row + .row { margin-top: 10px; }
         if (a.state === "fall") mode = "flail";
         flip = Math.cos(ang) >= 0 ? 1 : -1;
         if (a.state === "stunned") { mode = "flail"; flip = -flip; sy = groundAt(a.gx) - L * 0.12; }
-        if (a.state === "approach" && a.pauseT > 0) mode = "hold";
+        if ((a.state === "approach" || a.state === "back") && a.pauseT > 0) mode = "hold";
       }
-      drawAnt(a, sx, sy, ang, flip, mode, [null, null, null], now, k);
+      if (a.state === "back" && a.u > 0.04 && a.u < 0.98) drawAntBack(a, sx, sy, k, a.backSide, a.away, !(a.pauseT > 0), now);
+      else drawAnt(a, sx, sy, ang, flip, mode, [null, null, null], now, k);
     }
 
     if (cur.drawFront) cur.drawFront(dt, now);
