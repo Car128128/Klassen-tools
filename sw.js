@@ -1,6 +1,6 @@
 // Hält die Klassen-Tools offline verfügbar. Lädt nur Dateien dieser Seite.
-const CACHE = 'klassen-tools-58d4922d25';
-const FILES = ["./", "index.html", "korallenriff/", "korallenriff/index.html", "korallenriff/manifest.webmanifest", "korallenriff/icon-180.png", "korallenriff/icon-192.png", "korallenriff/icon-512.png", "laermeisen/", "laermeisen/index.html", "laermeisen/manifest.webmanifest", "laermeisen/icon-180.png", "laermeisen/icon-192.png", "laermeisen/icon-512.png"];
+const CACHE = 'klassen-tools-6a1f0c3e7b';
+const FILES = ["./", "index.html", "korallenriff/", "korallenriff/index.html", "korallenriff/manifest.webmanifest", "korallenriff/icon-180.png", "korallenriff/icon-192.png", "korallenriff/icon-512.png", "laermeisen/", "laermeisen/index.html", "laermeisen/manifest.webmanifest", "laermeisen/icon-180.png", "laermeisen/icon-192.png", "laermeisen/icon-512.png", "muendliche-noten/", "muendliche-noten/index.html", "muendliche-noten/manifest.webmanifest", "muendliche-noten/icon-180.png", "muendliche-noten/icon-192.png", "muendliche-noten/icon-512.png"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
